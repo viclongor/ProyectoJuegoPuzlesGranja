@@ -1,0 +1,54 @@
+name: Diagnóstico de compilación Linux
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: ID de la ejecución de Ejecutable Linux
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener y resumir el log de Unity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set +e
+          gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed > unity.log 2> gh.err
+          status=$?
+          echo "::notice::gh status=$status bytes=$(wc -c < unity.log)"
+          if [[ $status -ne 0 || ! -s unity.log ]]; then
+            job_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" --jq '.jobs[] | select(.name == "Compilar Linux x86_64") | .id')
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" -o unity.log 2> curl.err
+            curl_status=$?
+            echo "::notice::curl status=$curl_status bytes=$(wc -c < unity.log)"
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          def annotate(level, line):
+              line = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print(f'::{level}::{line}')
+          for name in ('gh.err', 'curl.err'):
+              path = Path(name)
+              if path.exists() and path.stat().st_size:
+                  for line in path.read_text(errors='replace').splitlines()[-3:]:
+                      annotate('notice', line)
+          log = Path('unity.log')
+          if not log.exists() or not log.stat().st_size:
+              annotate('error', 'GitHub no devolvió el log del job de compilación.')
+              raise SystemExit(0)
+          lines = log.read_text(errors='replace').splitlines()
+          markers = ('error CS', 'error:', 'Exception', 'failed', 'Failed', 'BuildFailed', 'Could not', 'Killed', 'exit code 137')
+          errors = [line.strip() for line in lines if any(marker in line for marker in markers)]
+          for line in (errors[-15:] or lines[-15:]):
+              annotate('error', line)
+          PY
