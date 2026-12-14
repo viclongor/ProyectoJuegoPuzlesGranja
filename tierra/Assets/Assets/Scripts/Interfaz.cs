@@ -1,0 +1,618 @@
+using UnityEngine;
+
+// Interfaz del juego (IMGUI / OnGUI): barras, botones grandes para el dedo, mensajes,
+// panel de victoria y selector de niveles. También recoge los toques y clics sobre el tablero.
+// OnGUI funciona igual con el Input System antiguo, con el nuevo y con pantallas táctiles.
+public partial class Interfaz : MonoBehaviour
+{
+    public GameManager gm;
+
+    float u;              // unidad de tamaño en píxeles (se adapta a la pantalla)
+    Rect sa;              // zona segura en coordenadas GUI (origen arriba-izquierda)
+    float altoSup, altoInf;
+
+    GUIStyle sRedondo, sBoton, sPildora, sTexto;
+
+    string mensaje; float tMensaje = -10f; bool mensajeError;
+    float pulsoCubos; bool pulsoError;
+    float progresoMostrado;
+    bool victoria; float tVictoria;
+    bool selector; float tSelector;
+    bool bloquearBarras;
+
+    const float DuracionMensaje = 2.2f;
+
+    static readonly Color Crema = new Color(0.98f, 0.94f, 0.84f);
+    static readonly Color Amarillo = new Color(1f, 0.8f, 0.3f);
+    static readonly Color MarronTexto = new Color(0.27f, 0.18f, 0.1f);
+
+    public bool Modal
+    {
+        get
+        {
+            return victoria || selector || tutorial || transicion || pantalla != Pantalla.Ninguna ||
+                   (sup != null && sup.Estado == EstadoOnline.Fin);
+        }
+    }
+    bool EnSupervivencia { get { return gm != null && gm.Modo == ModoJuego.Supervivencia; } }
+
+    // ------------------------------------------------------------------
+    // API para el GameManager
+    // ------------------------------------------------------------------
+    public void Mostrar(string m, bool error = false) { mensaje = m; tMensaje = Time.time; mensajeError = error; }
+    public void PulsoCubos(bool error) { pulsoCubos = 1f; pulsoError = error; }
+    public void MostrarVictoria() { victoria = true; tVictoria = Time.time; }
+    public void OcultarVictoria() { victoria = false; }
+
+    public void AlCargarPuzle()
+    {
+        victoria = false;
+        selector = false;
+        progresoMostrado = 0f;
+    }
+
+    public void AlCargarNivel(bool reinicio)
+    {
+        victoria = false;
+        selector = false;
+        progresoMostrado = 0f;
+        var d = Levels.Todos[gm.NivelActual];
+        Mostrar("Nivel " + (gm.NivelActual + 1) + ": " + d.nombre);
+        if (!reinicio && pantalla == Pantalla.Ninguna)
+        {
+            if (gm.NivelActual == 0) AbrirTutorial(0);                              // el nivel 1 enseña a jugar
+            else if (gm.NivelActual == Levels.PrimerNivel(1)) AbrirTutorial(1);   // el Mundo 2 enseña la piedra muro
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Disposición
+    // ------------------------------------------------------------------
+    void CalcularLayout()
+    {
+        Rect s = Screen.safeArea;
+        sa = new Rect(s.x, Screen.height - s.yMax, s.width, s.height);
+        u = Mathf.Min(s.width, s.height) / 9.6f;
+        if (!Application.isMobilePlatform) u = Mathf.Min(u, 78f);
+        u = Mathf.Max(u, 36f);
+        altoSup = EnSupervivencia ? u * 2.45f : u * 1.62f;
+        altoInf = u * 1.55f;
+    }
+
+    bool HayPista() { return gm != null && Pista() != null; }
+
+    // Zona libre para el tablero en píxeles de pantalla (origen abajo-izquierda).
+    public Rect ZonaTablero()
+    {
+        CalcularLayout();
+        Rect s = Screen.safeArea;
+        float inf = altoInf + (HayPista() ? u * 0.95f : 0f);
+        return new Rect(s.x, s.y + inf, s.width, Mathf.Max(10f, s.height - altoSup - inf));
+    }
+
+    void Update()
+    {
+        if (gm == null || !gm.Listo) return;
+        pulsoCubos = Mathf.MoveTowards(pulsoCubos, 0f, Time.deltaTime * 3f);
+        float objetivo = gm.TotalFertil > 0 ? (float)gm.Mojadas / gm.TotalFertil : 0f;
+        progresoMostrado = Mathf.Lerp(progresoMostrado, objetivo, 1f - Mathf.Exp(-6f * Time.deltaTime));
+    }
+
+    // ------------------------------------------------------------------
+    // Utilidades de dibujo
+    // ------------------------------------------------------------------
+    void Estilos()
+    {
+        if (sRedondo != null) return;
+        sRedondo = new GUIStyle();
+        sRedondo.normal.background = SpriteFactory.TexRedondo;
+        sRedondo.border = new RectOffset(20, 20, 20, 20);
+
+        sPildora = new GUIStyle();
+        sPildora.normal.background = SpriteFactory.TexPildora;
+        sPildora.border = new RectOffset(11, 11, 11, 11);
+
+        sBoton = new GUIStyle();
+        sBoton.normal.background = SpriteFactory.TexRedondo;
+        sBoton.hover.background = SpriteFactory.TexRedondo;
+        sBoton.active.background = SpriteFactory.TexRedondoPulsado;
+        sBoton.border = new RectOffset(20, 20, 20, 20);
+
+        sTexto = new GUIStyle(GUI.skin.label);
+        sTexto.wordWrap = true;
+        sTexto.clipping = TextClipping.Overflow;
+        sTexto.padding = new RectOffset(0, 0, 0, 0);
+        sTexto.margin = new RectOffset(0, 0, 0, 0);
+    }
+
+    static Rect Escalar(Rect r, float s)
+    {
+        return new Rect(r.center.x - r.width * s / 2f, r.center.y - r.height * s / 2f, r.width * s, r.height * s);
+    }
+
+    void Caja(Rect r, Color c, GUIStyle estilo = null)
+    {
+        Color old = GUI.color;
+        GUI.color = c;
+        GUI.Box(r, GUIContent.none, estilo ?? sRedondo);
+        GUI.color = old;
+    }
+
+    void CajaConSombra(Rect r, Color c)
+    {
+        Caja(new Rect(r.x, r.y + u * 0.07f, r.width, r.height), new Color(0f, 0f, 0f, 0.28f * c.a));
+        Caja(r, c);
+    }
+
+    void Texto(Rect r, string t, float tam, Color c, TextAnchor alineacion = TextAnchor.MiddleCenter, bool negrita = true, bool sombra = true)
+    {
+        sTexto.fontSize = Mathf.Max(8, Mathf.RoundToInt(tam));
+        sTexto.alignment = alineacion;
+        sTexto.fontStyle = negrita ? FontStyle.Bold : FontStyle.Normal;
+        if (sombra)
+        {
+            sTexto.normal.textColor = new Color(0f, 0f, 0f, 0.45f * c.a);
+            GUI.Label(new Rect(r.x + tam * 0.06f, r.y + tam * 0.08f, r.width, r.height), t, sTexto);
+        }
+        sTexto.normal.textColor = c;
+        GUI.Label(r, t, sTexto);
+    }
+
+    void Icono(Rect r, Texture tex, Color c)
+    {
+        if (tex == null) return;
+        Color old = GUI.color;
+        GUI.color = c;
+        GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit);
+        GUI.color = old;
+    }
+
+    bool Boton(Rect r, Color fondo, Texture icono, string etiqueta, Color colorIcono, bool habilitado = true)
+    {
+        bool activo = habilitado && !bloquearBarras;
+        float a = habilitado ? 1f : 0.45f;
+        Color old = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.28f * a);
+        GUI.Box(new Rect(r.x, r.y + u * 0.06f, r.width, r.height), GUIContent.none, sRedondo);
+        GUI.color = new Color(fondo.r, fondo.g, fondo.b, fondo.a * a);
+        bool prev = GUI.enabled;
+        GUI.enabled = activo;
+        bool pulsado = GUI.Button(r, GUIContent.none, sBoton);
+        GUI.enabled = prev;
+        GUI.color = old;
+
+        float pad = Mathf.Min(r.width, r.height) * 0.14f;
+        if (icono != null)
+        {
+            Rect ri = etiqueta == null
+                ? new Rect(r.x + pad, r.y + pad, r.width - 2f * pad, r.height - 2f * pad)
+                : new Rect(r.x + pad, r.y + pad * 0.7f, r.width - 2f * pad, r.height * 0.56f);
+            Icono(ri, icono, new Color(colorIcono.r, colorIcono.g, colorIcono.b, a));
+        }
+        if (etiqueta != null)
+            Texto(new Rect(r.x, r.y + r.height * 0.62f, r.width, r.height * 0.34f), etiqueta, u * 0.26f,
+                new Color(MarronTexto.r, MarronTexto.g, MarronTexto.b, a), TextAnchor.MiddleCenter, true, false);
+        return pulsado && activo;
+    }
+
+    // ------------------------------------------------------------------
+    // OnGUI
+    // ------------------------------------------------------------------
+    void OnGUI()
+    {
+        if (gm == null || !gm.Listo) return;
+        GUI.matrix = Matrix4x4.identity;
+        Estilos();
+        CalcularLayout();
+
+        Event e = Event.current;
+        Vector2 raton = e.mousePosition;
+        Vector2 pantalla = new Vector2(raton.x, Screen.height - raton.y);
+
+        Teclado(e);
+
+        bloquearBarras = Modal;
+        BarraSuperior();
+        BarraInferior();
+        bloquearBarras = false;
+        PistaYMensaje();
+        if (EnSupervivencia) AvisosSupervivencia();
+
+        if (victoria) PanelVictoria();
+        if (selector) PanelNiveles();
+        if (tutorial) PanelTutorial();
+        if (transicion) DibujarTransicion();
+        DibujarPantallas();
+        GUI.matrix = Matrix4x4.identity;
+
+        // --- tablero ---
+        if (Modal)
+        {
+            if (e.type == EventType.MouseDown || e.type == EventType.MouseUp) e.Use();
+            gm.CancelarPulsacion();
+            return;
+        }
+        switch (e.type)
+        {
+            case EventType.MouseDown:
+                if (ZonaTablero().Contains(pantalla)) { gm.PulsarInicio(pantalla, e.button); e.Use(); }
+                break;
+            case EventType.MouseDrag:
+                gm.PulsarMover(pantalla);
+                break;
+            case EventType.MouseUp:
+                gm.PulsarFin(pantalla);
+                break;
+            case EventType.MouseMove:
+            case EventType.Repaint:
+                if (!Application.isMobilePlatform) gm.SetHover(pantalla);
+                break;
+        }
+    }
+
+    void Teclado(Event e)
+    {
+        if (e.type != EventType.KeyDown) return;
+        // mientras se escribe un nombre o un código, las teclas no son atajos
+        if (pantalla != Pantalla.Ninguna || GUIUtility.keyboardControl != 0) return;
+        bool usado = true;
+        switch (e.keyCode)
+        {
+            case KeyCode.H: AbrirTutorial(gm.MundoActual); break;
+            case KeyCode.Z: if (!Modal) gm.Deshacer(); break;
+            case KeyCode.R: gm.Reiniciar(); break;
+            case KeyCode.L: if (!EnSupervivencia && pantalla == Pantalla.Ninguna) { selector = !selector; tSelector = Time.time; } break;
+            case KeyCode.Escape: selector = false; tutorial = false; break;
+            case KeyCode.Return: case KeyCode.KeypadEnter: case KeyCode.N:
+                if (victoria) gm.SiguienteNivel(); else usado = false;
+                break;
+            default: usado = false; break;
+        }
+        if (usado) e.Use();
+    }
+
+    // ------------------------------------------------------------------
+    // Barras
+    // ------------------------------------------------------------------
+    void BarraSuperior()
+    {
+        if (EnSupervivencia) { BarraSuperiorSupervivencia(); return; }
+        float m = u * 0.14f;
+        Rect panel = new Rect(sa.x + m, sa.y + m, sa.width - 2f * m, altoSup - m * 1.4f);
+        CajaConSombra(panel, Tema.Panel);
+
+        var datos = Levels.Todos[gm.NivelActual];
+        float px = panel.x + u * 0.3f;
+        float anchoTexto = panel.width - u * 4.3f;
+        Texto(new Rect(px, panel.y + u * 0.1f, anchoTexto, u * 0.5f), datos.nombre, u * 0.4f,
+            Tema.TituloNivel, TextAnchor.MiddleLeft);
+        int faltan = gm.TotalFertil - gm.Mojadas;
+        string sub = "Mundo " + (datos.mundo + 1) + " · Nivel " + Levels.NumeroEnMundo(gm.NivelActual) + "/" +
+                     Levels.NivelesEnMundo(datos.mundo) + " · " + (faltan > 0 ? "faltan " + faltan : "¡todo mojado!");
+        Texto(new Rect(px, panel.y + u * 0.58f, anchoTexto, u * 0.38f), sub, u * 0.27f,
+            new Color(0.85f, 0.95f, 0.8f), TextAnchor.MiddleLeft, false);
+
+        // contadores
+        float cw = u * 1.8f;
+        Rect rCult = new Rect(panel.xMax - u * 0.22f - cw, panel.y + u * 0.12f, cw, u * 0.82f);
+        Rect rCubos = new Rect(rCult.x - cw - u * 0.12f, rCult.y, cw, rCult.height);
+        Contador(rCubos, SpriteFactory.IcoCubo, "×" + gm.CubosRestantes, pulsoCubos, pulsoError);
+        Contador(rCult, SpriteFactory.IcoTierraMojada, gm.Mojadas + "/" + gm.TotalFertil, 0f, false);
+
+        // barra de progreso
+        float hb = Mathf.Max(u * 0.24f, 24f);
+        Rect barra = new Rect(px, panel.yMax - hb - u * 0.12f, panel.width - u * 0.6f, hb);
+        Caja(barra, new Color(0f, 0f, 0f, 0.35f), sPildora);
+        if (progresoMostrado > 0.002f)
+        {
+            float w = Mathf.Max(hb, barra.width * Mathf.Clamp01(progresoMostrado));
+            Color c = Color.Lerp(new Color(0.45f, 0.8f, 0.3f), new Color(1f, 0.82f, 0.3f), progresoMostrado);
+            Caja(new Rect(barra.x, barra.y, w, hb), c, sPildora);
+            Caja(new Rect(barra.x + hb * 0.3f, barra.y + hb * 0.15f, Mathf.Max(0f, w - hb * 0.6f), hb * 0.3f),
+                new Color(1f, 1f, 1f, 0.3f), sPildora);
+        }
+    }
+
+    void Contador(Rect r, Texture ico, string txt, float pulso, bool error)
+    {
+        Caja(r, new Color(0f, 0f, 0f, 0.28f));
+        float s = 1f + pulso * 0.3f;
+        Rect ri = Escalar(new Rect(r.x + u * 0.1f, r.y + r.height * 0.08f, r.height * 0.84f, r.height * 0.84f), s);
+        Icono(ri, ico, Color.white);
+        Color c = error && pulso > 0f ? Color.Lerp(Color.white, new Color(1f, 0.35f, 0.3f), pulso) : Color.white;
+        float x0 = r.x + u * 0.1f + r.height * 0.84f;
+        Texto(new Rect(x0, r.y, r.xMax - x0 - u * 0.05f, r.height), txt, u * 0.4f * (1f + pulso * 0.15f), c);
+    }
+
+    void BarraInferior()
+    {
+        float m = u * 0.14f;
+        Rect panel = new Rect(sa.x + m, sa.yMax - altoInf + m * 0.4f, sa.width - 2f * m, altoInf - m * 1.4f);
+        CajaConSombra(panel, Tema.Panel);
+
+        int botones = 5;
+        float h = panel.height - u * 0.28f;
+        float wb = h * 1.4f, gap = u * 0.14f;
+        if (EnSupervivencia) botones = 4;
+        float total = botones * wb + (botones - 1) * gap;
+        float esc = Mathf.Min(1f, (panel.width - u * 0.2f) / total);
+        h *= esc; wb *= esc; gap *= esc; total *= esc;
+        float x = panel.center.x - total / 2f;
+        float y = panel.center.y - h / 2f;
+
+        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoDeshacer, "Deshacer", MarronTexto,
+                gm.PuedeDeshacer && !gm.Ganado && !gm.Bloqueado))
+            gm.Deshacer();
+        x += wb + gap;
+        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoReiniciar, EnSupervivencia ? "Reintentar" : "Reiniciar", MarronTexto,
+                !EnSupervivencia || (!gm.Ganado && !gm.Bloqueado)))
+            gm.Reiniciar();
+        x += wb + gap;
+        if (!EnSupervivencia)
+        {
+            if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoNiveles, "Niveles", MarronTexto))
+            {
+                selector = true;
+                tSelector = Time.time;
+            }
+            x += wb + gap;
+        }
+        bool destacar = !EnSupervivencia && gm.NivelActual == 0 && !gm.HayAguaColocada;
+        Rect rAyuda = new Rect(x, y, wb, h);
+        if (destacar) rAyuda = Escalar(rAyuda, 1f + 0.04f * Mathf.Sin(Time.time * 5f));
+        if (Boton(rAyuda, destacar ? Amarillo : Crema, SpriteFactory.IcoAyuda, "Tutorial", MarronTexto)) AbrirTutorial(gm.MundoActual);
+        x += wb + gap;
+        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoCasa, EnSupervivencia ? "Salir" : "Menú", MarronTexto))
+        {
+            if (EnSupervivencia) SalirDeSupervivencia();
+            else AbrirMenu();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Pistas y mensajes
+    // ------------------------------------------------------------------
+    string Pista()
+    {
+        if (gm.Ganado || tutorial || EnSupervivencia) return null;
+        int faltan = gm.TotalFertil - gm.Mojadas;
+        if (gm.NivelActual == 0)
+        {
+            if (!gm.HayAguaColocada) return "Toca la tierra para echar un cubo de agua";
+            if (gm.CubosRestantes > 0) return "Cada cubo moja 2 casillas alrededor. Faltan " + faltan + " por mojar";
+            return "Sin cubos: toca un cubo puesto para recogerlo y ponerlo en otro sitio";
+        }
+        if (gm.NivelActual == 1)
+            return Application.isMobilePlatform
+                ? "Toca un cubo puesto (o mantén pulsado) para recogerlo"
+                : "Toca un cubo puesto, o clic derecho, para recogerlo";
+        if (gm.NivelActual == Levels.PrimerNivel(1))
+            return "Las piedras muro cortan el agua: la tierra de detrás no se moja";
+        return null;
+    }
+
+    void PistaYMensaje()
+    {
+        string pista = Pista();
+        if (pista != null && !Modal)
+        {
+            float w = Mathf.Min(sa.width - u * 0.6f, u * 9f);
+            Rect r = new Rect(sa.center.x - w / 2f, sa.yMax - altoInf - u * 0.9f, w, u * 0.75f);
+            float a = 0.8f + 0.2f * Mathf.Sin(Time.time * 3f);
+            Caja(r, new Color(0f, 0f, 0f, 0.55f));
+            Texto(new Rect(r.x + u * 0.2f, r.y, r.width - u * 0.4f, r.height), pista, u * 0.28f, new Color(1f, 1f, 0.85f, a));
+        }
+
+        if (string.IsNullOrEmpty(mensaje)) return;
+        float t = Time.time - tMensaje;
+        if (t < 0f || t > DuracionMensaje) return;
+        float alfa = Mathf.Clamp01(t * 6f) * Mathf.Clamp01((DuracionMensaje - t) * 3f);
+        float desliz = (1f - Ease.OutBack(t * 4f)) * u * 0.4f;
+        float wm = Mathf.Min(sa.width - u * 0.6f, u * 8f);
+        Rect rm = new Rect(sa.center.x - wm / 2f, sa.y + altoSup + u * 0.15f - desliz, wm, u * 0.75f);
+        Caja(rm, mensajeError ? new Color(0.6f, 0.16f, 0.12f, 0.92f * alfa) : new Color(0.1f, 0.15f, 0.1f, 0.88f * alfa));
+        Texto(new Rect(rm.x + u * 0.2f, rm.y, rm.width - u * 0.4f, rm.height), mensaje, u * 0.32f, new Color(1f, 1f, 1f, alfa));
+    }
+
+    // ------------------------------------------------------------------
+    // Paneles
+    // ------------------------------------------------------------------
+    void Velo(float alfa)
+    {
+        Color old = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, alfa);
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = old;
+    }
+
+    void PanelVictoria()
+    {
+        float t = Time.time - tVictoria;
+        Velo(0.45f * Mathf.Clamp01(t * 3f));
+
+        int n = gm.NivelActual;
+        int mundo = Levels.Todos[n].mundo;
+        bool finMundo = Levels.EsUltimoDeMundo(n);
+        bool finJuego = n >= Levels.Todos.Length - 1;
+
+        float w = Mathf.Min(sa.width - u * 0.6f, u * 8.4f), h = u * 5.4f;
+        Rect r = new Rect(sa.center.x - w / 2f, sa.center.y - h / 2f, w, h);
+        float s = Mathf.Max(0.01f, Ease.OutBack(t * 2.5f));
+        Matrix4x4 prev = GUI.matrix;
+        GUIUtility.ScaleAroundPivot(new Vector2(s, s), r.center);
+
+        CajaConSombra(r, Crema);
+        Rect cabecera = new Rect(r.x, r.y, r.width, u * 1.3f);
+        Caja(cabecera, Tema.Cabecera);
+        string titulo = finJuego ? "¡Juego completado!" : (finMundo ? "¡Mundo " + (mundo + 1) + " completado!" : "¡Cosecha completa!");
+        Texto(cabecera, titulo, u * 0.55f, Color.white);
+
+        for (int i = 0; i < 3; i++)
+        {
+            float salto = Mathf.Abs(Mathf.Sin(Time.time * 4f + i * 0.8f)) * u * 0.18f;
+            float tamI = i == 1 ? u * 1.25f : u * 0.95f;
+            float cx = r.center.x + (i - 1) * u * 1.15f;
+            Icono(new Rect(cx - tamI / 2f, r.y + u * 2.55f - tamI - salto, tamI, tamI), Tema.IconoCultivo, Color.white);
+        }
+
+        string linea1, linea2;
+        if (finJuego) { linea1 = "¡Has superado todos los mundos!"; linea2 = "Eres un gran agricultor"; }
+        else if (finMundo)
+        {
+            var siguiente = Levels.Mundos[mundo + 1];
+            linea1 = "Te espera el Mundo " + (mundo + 2) + ": " + siguiente.nombre;
+            linea2 = siguiente.descripcion;
+        }
+        else
+        {
+            linea1 = "Nivel " + Levels.NumeroEnMundo(n) + " superado";
+            linea2 = "Toda la tierra fértil está mojada";
+        }
+        Texto(new Rect(r.x + u * 0.3f, r.y + u * 2.6f, r.width - u * 0.6f, u * 0.6f), linea1,
+            u * 0.36f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+        Texto(new Rect(r.x + u * 0.3f, r.y + u * 3.15f, r.width - u * 0.6f, u * 0.5f), linea2,
+            u * 0.27f, MarronTexto, TextAnchor.MiddleCenter, false, false);
+
+        float gap = u * 0.3f;
+        float bw = (r.width - gap * 3f) / 2f, bh = u * 1.2f;
+        if (Boton(new Rect(r.x + gap, r.yMax - bh - gap, bw, bh), Crema, SpriteFactory.IcoReiniciar, "Repetir", MarronTexto))
+            gm.Reiniciar();
+        string etiqueta = finJuego ? "Volver al 1" : (finMundo ? "Mundo " + (mundo + 2) : "Siguiente");
+        if (Boton(new Rect(r.x + gap * 2f + bw, r.yMax - bh - gap, bw, bh), Amarillo, SpriteFactory.IcoFlecha, etiqueta, MarronTexto))
+            gm.SiguienteNivel();
+
+        GUI.matrix = prev;
+    }
+
+    void PanelNiveles()
+    {
+        float t = Time.time - tSelector;
+        Velo(0.5f * Mathf.Clamp01(t * 4f));
+
+        int numMundos = Levels.Mundos.Length;
+        int cols = sa.width > sa.height ? 10 : 5;
+        float celda = u * 1.25f, gap = u * 0.2f, hTitulo = u * 0.75f;
+        float w = cols * celda + (cols + 1) * gap;
+        float h = u * 1.3f + u * 1.2f + gap;
+        for (int m = 0; m < numMundos; m++)
+        {
+            int filas = (Levels.NivelesEnMundo(m) + cols - 1) / cols;
+            h += hTitulo + filas * (celda + gap);
+        }
+        Rect r = new Rect(sa.center.x - w / 2f, sa.center.y - h / 2f, w, h);
+        float ajuste = Mathf.Min(1f, (sa.width - u * 0.4f) / w, (sa.height - u * 0.4f) / h);
+        float s = Mathf.Max(0.01f, Ease.OutBack(t * 3f) * ajuste);
+        Matrix4x4 prev = GUI.matrix;
+        GUIUtility.ScaleAroundPivot(new Vector2(s, s), r.center);
+
+        CajaConSombra(r, Crema);
+        Rect cabecera = new Rect(r.x, r.y, r.width, u * 1.1f);
+        Caja(cabecera, Tema.Cabecera);
+        Texto(cabecera, "Niveles", u * 0.5f, Color.white);
+
+        float y = r.y + u * 1.3f;
+        for (int m = 0; m < numMundos; m++)
+        {
+            var datosMundo = Levels.Mundos[m];
+            int primero = Levels.PrimerNivel(m);
+            bool mundoLibre = gm.NivelDesbloqueado(primero);
+            Color colorMundo = datosMundo.otono ? new Color(0.75f, 0.4f, 0.12f) : new Color(0.25f, 0.5f, 0.18f);
+            Texto(new Rect(r.x + gap, y, w - 2f * gap, hTitulo),
+                "Mundo " + (m + 1) + " · " + datosMundo.nombre + (mundoLibre ? "" : "  (bloqueado)"),
+                u * 0.36f, colorMundo, TextAnchor.MiddleLeft, true, false);
+            y += hTitulo;
+
+            int cuantos = Levels.NivelesEnMundo(m);
+            for (int k = 0; k < cuantos; k++)
+            {
+                int i = primero + k;
+                int c = k % cols, f = k / cols;
+                Rect rc = new Rect(r.x + gap + c * (celda + gap), y + f * (celda + gap), celda, celda);
+                bool libre = gm.NivelDesbloqueado(i);
+                bool hecho = gm.NivelCompletado(i);
+                bool actual = i == gm.NivelActual;
+                Color fondo = actual ? Amarillo
+                    : (hecho ? (datosMundo.otono ? new Color(0.98f, 0.75f, 0.5f) : new Color(0.72f, 0.9f, 0.56f)) : Crema);
+                if (Boton(rc, fondo, libre ? null : SpriteFactory.IcoCandado, null, MarronTexto, libre))
+                {
+                    gm.CargarNivel(i);
+                    selector = false;
+                }
+                if (libre) Texto(rc, (k + 1).ToString(), u * 0.5f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+                if (hecho)
+                    Icono(new Rect(rc.xMax - celda * 0.4f, rc.y + celda * 0.05f, celda * 0.34f, celda * 0.34f),
+                        SpriteFactory.IcoCheck, new Color(0.2f, 0.5f, 0.15f));
+            }
+            y += ((cuantos + cols - 1) / cols) * (celda + gap);
+        }
+
+        Rect rCerrar = new Rect(r.center.x - u * 1.6f, r.yMax - u * 1.05f, u * 3.2f, u * 0.82f);
+        if (Boton(rCerrar, Crema, null, null, MarronTexto)) selector = false;
+        Texto(rCerrar, "Cerrar", u * 0.32f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+
+        GUI.matrix = prev;
+    }
+
+    // ------------------------------------------------------------------
+    // Transición entre mundos
+    // ------------------------------------------------------------------
+    bool transicion, transicionCubierta;
+    float tTransicion;
+    int mundoTransicion;
+    System.Action alCubrir;
+
+    const float TCubrir = 0.7f, TTitulo = 2.7f, TFin = 3.4f;
+
+    public void TransicionMundo(int mundo, System.Action cargar)
+    {
+        transicion = true;
+        transicionCubierta = false;
+        tTransicion = Time.time;
+        mundoTransicion = mundo;
+        alCubrir = cargar;
+        victoria = false;
+        selector = false;
+    }
+
+    void DibujarTransicion()
+    {
+        float t = Time.time - tTransicion;
+        if (!transicionCubierta && t >= TCubrir)
+        {
+            transicionCubierta = true;
+            if (alCubrir != null) alCubrir();      // se carga el nivel mientras la pantalla está tapada
+        }
+        if (t >= TFin) { transicion = false; return; }
+
+        float a = t < TCubrir ? t / TCubrir : (t < TTitulo ? 1f : 1f - (t - TTitulo) / (TFin - TTitulo));
+        var datos = Levels.Mundos[mundoTransicion];
+        Color fondo = datos.otono ? new Color(0.45f, 0.25f, 0.1f) : new Color(0.2f, 0.4f, 0.15f);
+        Color old = GUI.color;
+        GUI.color = new Color(fondo.r, fondo.g, fondo.b, a);
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+
+        // hojas que caen por la pantalla
+        for (int i = 0; i < 36; i++)
+        {
+            float hx = Lienzo.Hash(i, 5, 31), hv = Lienzo.Hash(i, 6, 31), hd = Lienzo.Hash(i, 7, 31);
+            float tam = u * (0.35f + hv * 0.35f);
+            float y = Mathf.Repeat(hd * Screen.height + t * Screen.height * (0.25f + hv * 0.2f), Screen.height + tam) - tam;
+            float x = hx * Screen.width + Mathf.Sin(t * 2f + i) * u * 0.5f;
+            Color c = datos.otono ? Tema.ColorHojaCayendo(i) : new Color(0.45f, 0.75f, 0.3f);
+            GUI.color = new Color(c.r, c.g, c.b, a);
+            GUI.DrawTexture(new Rect(x, y, tam, tam * (0.4f + 0.6f * Mathf.Abs(Mathf.Sin(t * 3f + i)))), SpriteFactory.Hoja.texture);
+        }
+        GUI.color = old;
+
+        if (t >= TCubrir * 0.8f)
+        {
+            float k = Ease.OutBack((t - TCubrir * 0.8f) / 0.5f);
+            Rect rt = Escalar(new Rect(sa.center.x - u * 4.5f, sa.center.y - u * 1.6f, u * 9f, u * 1.2f), Mathf.Max(0.01f, k));
+            Texto(rt, "Mundo " + (mundoTransicion + 1), u * 0.9f, new Color(1f, 0.95f, 0.8f, a));
+            Texto(new Rect(sa.center.x - u * 4.5f, sa.center.y - u * 0.3f, u * 9f, u * 0.9f), datos.nombre,
+                u * 0.65f, new Color(1f, 0.85f, 0.5f, a));
+            Texto(new Rect(sa.center.x - u * 4.5f, sa.center.y + u * 0.6f, u * 9f, u * 0.8f), datos.descripcion,
+                u * 0.32f, new Color(1f, 1f, 1f, a * 0.9f), TextAnchor.MiddleCenter, false);
+        }
+    }
+}
