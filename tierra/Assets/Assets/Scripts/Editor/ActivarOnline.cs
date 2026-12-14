@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -6,9 +7,9 @@ using UnityEngine;
 using UnityEditor.Build;
 #endif
 
-// Activa el modo online (símbolo PUZLE_ONLINE) en cuanto detecta que están instalados
-// los paquetes "Multiplayer Services" y "Netcode for GameObjects", y lo desactiva si se quitan.
-// Así el juego compila siempre, tengas o no esos paquetes.
+// Activa el modo online (símbolo PUZLE_ONLINE) cuando el manifiesto declara los paquetes
+// "Multiplayer Services" y "Netcode for GameObjects". No depende de que sus ensamblados se
+// hayan cargado ya, algo que puede fallar en la primera importación o compilación por lotes.
 [InitializeOnLoad]
 static class ActivarOnline
 {
@@ -24,20 +25,29 @@ static class ActivarOnline
         EditorApplication.delayCall += Comprobar;
     }
 
-    static bool ExisteTipo(string nombreCompleto)
+    static bool? PaquetesDeclarados()
     {
-        return AppDomain.CurrentDomain.GetAssemblies().Any(a =>
+        try
         {
-            try { return a.GetType(nombreCompleto, false) != null; }
-            catch { return false; }
-        });
+            string manifest = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Packages", "manifest.json"));
+            if (!File.Exists(manifest)) return null;
+            string contenido = File.ReadAllText(manifest);
+            return contenido.IndexOf("\"com.unity.netcode.gameobjects\"", StringComparison.Ordinal) >= 0 &&
+                   contenido.IndexOf("\"com.unity.services.multiplayer\"", StringComparison.Ordinal) >= 0;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("No se pudo comprobar el manifiesto de Unity: " + e.Message);
+            return null;
+        }
     }
 
     [MenuItem("Puzle de Cultivos/Comprobar modo online")]
     static void Comprobar()
     {
-        bool hayPaquetes = ExisteTipo("Unity.Netcode.NetworkManager") &&
-                           ExisteTipo("Unity.Services.Multiplayer.MultiplayerService");
+        bool? paquetes = PaquetesDeclarados();
+        if (!paquetes.HasValue) return;
+        bool hayPaquetes = paquetes.Value;
         bool cambiado = false;
         foreach (var grupo in Grupos)
         {

@@ -18,8 +18,8 @@ using Unity.Services.Multiplayer;
 //  - Gana el último que sigue vivo (si juegas solo, se cuenta hasta qué ronda llegas).
 //
 // La conexión usa Unity Multiplayer Services (Relay + salas con código) y Netcode for GameObjects.
-// Si esos paquetes no están instalados, el resto del juego funciona igual y el menú explica
-// cómo activarlo (ver LEEME.md). El símbolo PUZLE_ONLINE lo pone solo el script Editor/ActivarOnline.cs.
+// Los paquetes se declaran en Packages/manifest.json. El símbolo PUZLE_ONLINE se configura
+// en ProjectSettings y el script Editor/ActivarOnline.cs lo mantiene sincronizado.
 
 public class JugadorInfo
 {
@@ -355,7 +355,7 @@ public class Supervivencia : MonoBehaviour
             {
                 var opciones = new InitializationOptions();
                 // perfil distinto en cada arranque: permite probar con dos copias del juego en el mismo PC
-                opciones.SetProfile("j" + Random.Range(0, 99999999).ToString(Inv));
+                opciones.SetProfile("j" + System.Guid.NewGuid().ToString("N"));
                 await UnityServices.InitializeAsync(opciones);
             }
             if (!AuthenticationService.Instance.IsSignedIn)
@@ -420,7 +420,7 @@ public class Supervivencia : MonoBehaviour
         AsegurarNetworkManager();
         try
         {
-            sesion = await MultiplayerService.Instance.JoinSessionByCodeAsync(codigo);
+            sesion = await MultiplayerService.Instance.JoinSessionByCodeAsync(codigo, new JoinSessionOptions());
             Codigo = codigo;
             EsAnfitrion = false;
             Jugadores.Clear();
@@ -540,7 +540,7 @@ public class Supervivencia : MonoBehaviour
     }
 #else
     // Sin los paquetes de red: el menú lo explica y no hace nada más.
-    const string FaltanPaquetes = "Falta instalar los paquetes Multiplayer Services y Netcode for GameObjects (ver LEEME.md)";
+    const string FaltanPaquetes = "Esta compilación no incluye el modo online. Usa una versión actualizada del juego (ver README.md).";
     public void CrearSala(string nombre) { Error = FaltanPaquetes; }
     public void Unirse(string codigo, string nombre) { Error = FaltanPaquetes; }
     public void Salir() { Reiniciar(); }

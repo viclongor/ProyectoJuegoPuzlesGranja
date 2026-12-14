@@ -178,9 +178,8 @@ public partial class Interfaz
         if (!sup.Disponible)
         {
             Texto(new Rect(x, y, ancho, u * 5.6f),
-                "Para jugar online hay que instalar en Unity los paquetes \"Multiplayer Services\" y " +
-                "\"Netcode for GameObjects\" y vincular el proyecto a Unity Cloud.\n\n" +
-                "Los pasos están en el archivo LEEME.md. Al instalarlos, este modo se activa solo.",
+                "El modo online no está incluido en esta compilación. Descarga una versión actualizada del juego.\n\n" +
+                "Si estás compilando el proyecto desde Unity, consulta README.md.",
                 u * 0.32f, MarronTexto, TextAnchor.MiddleCenter, false, false);
             if (Boton(new Rect(r.center.x - u * 1.8f, r.yMax - u * 1.5f, u * 3.6f, u * 1.15f), Crema, SpriteFactory.IcoCasa, "Volver", MarronTexto))
                 AbrirMenu();
