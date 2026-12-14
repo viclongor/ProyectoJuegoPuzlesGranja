@@ -41,7 +41,7 @@ El workflow [Ejecutable Linux](.github/workflows/linux.yml) compila al subir cam
 
 Para usar el workflow, configura los secretos de Actions en el repositorio (no los pongas en el código ni los envíes por chat):
 
-- Licencia Personal: `UNITY_LICENSE` (contenido del archivo `.ulf`), `UNITY_EMAIL` y `UNITY_PASSWORD`.
+- Licencia Personal: `UNITY_LICENSE` (contenido del archivo `.ulf`), `UNITY_EMAIL` y `UNITY_PASSWORD`. También se acepta `UNITY_LICENCE` como alias de `UNITY_LICENSE`.
 - Licencia Pro/Plus: `UNITY_SERIAL`, `UNITY_EMAIL` y `UNITY_PASSWORD`.
 
 Si la compilación termina correctamente, descarga el artefacto `tierra-linux-x86_64` desde la ejecución de Actions. GitHub lo descarga como ZIP; extráelo para obtener el `.tar.gz` y el `.sha256`. Puedes verificar la suma con `sha256sum -c tierra-linux-x86_64.tar.gz.sha256` antes de extraer el juego.
