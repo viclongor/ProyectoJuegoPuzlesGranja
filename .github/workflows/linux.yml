@@ -68,6 +68,23 @@ jobs:
           buildMethod: PuzleCultivos.Build.LinuxBuild.Build
           versioning: None
           dockerShmSize: 1025m
+          customParameters: -logfile /github/workspace/build/unity.log
+
+      - name: Mostrar errores de Unity
+        if: failure()
+        run: |
+          if [[ -f build/unity.log ]]; then
+            tail -n 100 build/unity.log
+            python3 - <<'PY'
+          from pathlib import Path
+          lines = Path('build/unity.log').read_text(errors='replace').splitlines()
+          markers = ('error CS', 'error:', 'Exception', 'failed', 'Failed', 'BuildFailed', 'Could not')
+          errors = [line.strip() for line in lines if any(marker in line for marker in markers)]
+          for line in errors[-15:]:
+              line = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print(f'::error::{line}')
+          PY
+          fi
 
       - name: Empaquetar el ejecutable y sus datos
         run: bash scripts/build-linux.sh --package-only build/StandaloneLinux64
