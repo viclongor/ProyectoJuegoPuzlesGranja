@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Fondo: césped (verde o otoñal), hierbas y adornos alrededor del tablero, sombras de nubes
+// Fondo: césped estacional, hierbas y adornos alrededor del tablero, sombras de nubes
 // y, en otoño, hojas que caen.
 public class Fondo : MonoBehaviour
 {
@@ -50,7 +50,7 @@ public class Fondo : MonoBehaviour
             go.transform.SetParent(deco, false);
             go.transform.position = new Vector3(x, y, 0f);
             var sr = go.AddComponent<SpriteRenderer>();
-            bool adorno = rnd.NextDouble() < (Tema.Otono ? 0.45 : 0.3);
+            bool adorno = rnd.NextDouble() < (Tema.Otono ? 0.45 : (Tema.Verano ? 0.4 : 0.3));
             sr.sprite = adorno ? adornos[rnd.Next(adornos.Length)] : Tema.Hierba;
             sr.sortingOrder = -50;
             float s = adorno ? 0.32f + (float)rnd.NextDouble() * 0.18f : 0.45f + (float)rnd.NextDouble() * 0.35f;

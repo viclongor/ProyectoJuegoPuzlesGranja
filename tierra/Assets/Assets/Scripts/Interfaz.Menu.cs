@@ -49,8 +49,7 @@ public partial class Interfaz
         // la primera vez en cada mundo se enseña el vídeo
         if (!gm.HayAguaColocada)
         {
-            if (gm.NivelActual == 0) AbrirTutorial(0);
-            else if (gm.NivelActual == Levels.PrimerNivel(1)) AbrirTutorial(1);
+            if (gm.NivelActual == Levels.PrimerNivel(gm.MundoActual)) AbrirTutorial(gm.MundoActual);
         }
     }
 
@@ -133,7 +132,8 @@ public partial class Interfaz
             float salto = Mathf.Abs(Mathf.Sin(Time.time * 3f + i * 0.9f)) * u * 0.2f;
             float tam = i == 1 ? u * 1.3f : u * 1f;
             float cx = r.center.x + (i - 1) * u * 1.3f;
-            Texture ico = i == 1 ? SpriteFactory.IcoCubo : (i == 0 ? SpriteFactory.Maduro.texture : SpriteFactory.Calabaza.texture);
+            Texture ico = i == 1 ? SpriteFactory.IcoCubo : (i == 0 ? SpriteFactory.Maduro.texture
+                : (Tema.Verano ? SpriteFactory.Girasol.texture : SpriteFactory.Calabaza.texture));
             Icono(new Rect(cx - tam / 2f, r.y + u * 1.5f - tam - salto, tam, tam), ico, Color.white);
         }
         Texto(new Rect(r.x, r.y + u * 1.55f, r.width, u * 0.9f), "Puzle de Cultivos", u * 0.72f, new Color(0.33f, 0.55f, 0.2f));

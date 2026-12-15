@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum TipoCasilla { Tierra, Roca, Muro }
 public enum Cobertura { Nada, Agua, Cultivo }
 public enum ModoJuego { Normal, Supervivencia }
 
@@ -12,6 +11,7 @@ public enum ModoJuego { Normal, Supervivencia }
 //  - Las rocas no se pueden mojar.
 //  - Mundo 2 (otoño): las piedras muro tampoco, y además cortan el agua: la tierra que queda
 //    detrás de ellas en línea recta desde el cubo no se moja.
+//  - Mundo 3 (verano): la tierra árida necesita dos cubos distintos que lleguen a ella.
 //  - Objetivo: mojar todo el terreno fértil. Entonces los cultivos crecen solos y se gana.
 //
 // No hace falta configurar nada: el GameManager se crea solo al pulsar Play.
@@ -19,7 +19,7 @@ public enum ModoJuego { Normal, Supervivencia }
 public class GameManager : MonoBehaviour
 {
     // Cuántas casillas alrededor riega cada cubo de agua (2 = cuadrado de 5x5).
-    public const int RadioAgua = 2;
+    public const int RadioAgua = ReglasRiego.Radio;
     const float TiempoPulsacionLarga = 0.5f;
     static readonly Vector2Int Ninguna = new Vector2Int(-99, -99);
 
@@ -103,6 +103,7 @@ public class GameManager : MonoBehaviour
 
         CargarNivel(Mathf.Clamp(PlayerPrefs.GetInt(ClaveNivel, 0), 0, Levels.Todos.Length - 1));
         Listo = true;
+        PruebaVerano.Iniciar(this);
     }
 
     void PrepararCamara()
@@ -153,6 +154,7 @@ public class GameManager : MonoBehaviour
         datos = d;
         semillaFondo = semilla;
         Tema.Otono = Levels.Mundos[datos.mundo].otono;
+        Tema.Verano = Levels.Mundos[datos.mundo].verano;
         if (cam != null) cam.backgroundColor = Tema.FondoCamara;
         alto = datos.filas.Length;
         ancho = 0;
@@ -166,8 +168,8 @@ public class GameManager : MonoBehaviour
             for (int x = 0; x < ancho; x++)
             {
                 char c = x < datos.filas[fila].Length ? datos.filas[fila][x] : '#';
-                tipos[x, y] = c == '#' ? TipoCasilla.Roca : (c == 'M' ? TipoCasilla.Muro : TipoCasilla.Tierra);
-                if (tipos[x, y] == TipoCasilla.Tierra) TotalFertil++;
+                tipos[x, y] = ReglasRiego.DesdeCaracter(c);
+                if (ReglasRiego.EsFertil(tipos[x, y])) TotalFertil++;
             }
         }
 
@@ -301,7 +303,7 @@ public class GameManager : MonoBehaviour
     {
         Vector2Int foco = pulsando ? celdaActual : (Application.isMobilePlatform ? Ninguna : hover);
         bool hayFoco = Dentro(foco) && !Ganado && !ui.Modal && !Bloqueado;
-        bool previewAgua = hayFoco && tipos[foco.x, foco.y] == TipoCasilla.Tierra
+        bool previewAgua = hayFoco && ReglasRiego.EsFertil(tipos[foco.x, foco.y])
                            && coberturas[foco.x, foco.y] == Cobertura.Nada && CubosRestantes > 0;
         float pulso = 0.75f + 0.25f * Mathf.Sin(Time.time * 6f);
 
@@ -314,15 +316,18 @@ public class GameManager : MonoBehaviour
             for (int y = 0; y < alto; y++)
             {
                 Color c = Color.clear;
-                if (previewAgua && Cheb(x, y, foco.x, foco.y) <= RadioAgua && tipos[x, y] == TipoCasilla.Tierra)
-                    c = Alcanza(foco.x, foco.y, x, y)
-                        ? new Color(0.4f, 0.8f, 1f, 0.3f * pulso)
-                        : new Color(0.25f, 0.08f, 0.02f, 0.4f);   // tapada por una piedra muro
+                if (previewAgua && Cheb(x, y, foco.x, foco.y) <= RadioAgua && ReglasRiego.EsFertil(tipos[x, y]))
+                {
+                    if (!Alcanza(foco.x, foco.y, x, y)) c = new Color(0.25f, 0.08f, 0.02f, 0.4f); // tapada por una piedra muro
+                    else if (tipos[x, y] == TipoCasilla.Arida && CubosQueRiegan(x, y) == 0)
+                        c = new Color(1f, 0.64f, 0.25f, 0.36f * pulso); // solo un cubo: aún no moja
+                    else c = new Color(0.4f, 0.8f, 1f, 0.3f * pulso);
+                }
 
                 bool esFoco = hayFoco && x == foco.x && y == foco.y;
                 if (esFoco)
                 {
-                    bool invalido = tipos[x, y] != TipoCasilla.Tierra ||
+                    bool invalido = !ReglasRiego.EsFertil(tipos[x, y]) ||
                         (coberturas[x, y] == Cobertura.Nada && CubosRestantes <= 0);
                     if (invalido) c = new Color(1f, 0.25f, 0.2f, 0.35f);
                     else c = previewAgua ? new Color(0.65f, 0.92f, 1f, 0.5f) : new Color(1f, 1f, 1f, 0.25f);
@@ -380,54 +385,19 @@ public class GameManager : MonoBehaviour
     bool Dentro(Vector2Int c) { return Dentro(c.x, c.y); }
     static int Cheb(int ax, int ay, int bx, int by) { return Mathf.Max(Mathf.Abs(ax - bx), Mathf.Abs(ay - by)); }
 
-    bool TieneAguaCerca(int x, int y)
+    public int CubosQueRiegan(int x, int y)
     {
-        for (int dx = -RadioAgua; dx <= RadioAgua; dx++)
-            for (int dy = -RadioAgua; dy <= RadioAgua; dy++)
-            {
-                if (dx == 0 && dy == 0) continue;
-                int nx = x + dx, ny = y + dy;
-                if (Dentro(nx, ny) && coberturas[nx, ny] == Cobertura.Agua && Alcanza(nx, ny, x, y)) return true;
-            }
-        return false;
+        return ReglasRiego.Fuentes(x, y, ancho, alto, (tx, ty) => tipos[tx, ty],
+            (tx, ty) => coberturas[tx, ty] == Cobertura.Agua);
     }
 
-    // ¿El agua puesta en (wx,wy) llega a (tx,ty)? Llega si está a RadioAgua casillas o menos
-    // y no hay ninguna piedra muro en la línea recta entre las dos casillas.
-    // Para una casilla a 2 de distancia, la línea pasa por la casilla intermedia; si va "en
-    // diagonal torcida" (por ejemplo 2 a la derecha y 1 arriba) pasa rozando dos casillas,
-    // y basta con que una de ellas sea muro para cortar el agua.
+    // ¿El agua puesta en (wx,wy) llega a (tx,ty)? Las piedras muro cortan la línea intermedia.
     public bool Alcanza(int wx, int wy, int tx, int ty)
     {
-        int dx = tx - wx, dy = ty - wy;
-        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) > RadioAgua) return false;
-        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) <= 1) return true;
-        int ax0, ax1, ay0, ay1;
-        Intermedias(dx, out ax0, out ax1);
-        Intermedias(dy, out ay0, out ay1);
-        for (int a = ax0; a <= ax1; a++)
-            for (int b = ay0; b <= ay1; b++)
-            {
-                int mx = wx + a, my = wy + b;
-                if (Dentro(mx, my) && tipos[mx, my] == TipoCasilla.Muro) return false;
-            }
-        return true;
+        return ReglasRiego.Alcanza(wx, wy, tx, ty, (mx, my) => Dentro(mx, my) && tipos[mx, my] == TipoCasilla.Muro);
     }
 
-    // Desplazamientos posibles de la casilla intermedia en un eje (rango de mín a máx).
-    static void Intermedias(int d, out int min, out int max)
-    {
-        if (d == 2) { min = max = 1; }
-        else if (d == -2) { min = max = -1; }
-        else if (d == 1) { min = 0; max = 1; }
-        else if (d == -1) { min = -1; max = 0; }
-        else { min = max = 0; }
-    }
-
-    bool Humeda(int x, int y)
-    {
-        return tipos[x, y] == TipoCasilla.Tierra && (coberturas[x, y] == Cobertura.Agua || TieneAguaCerca(x, y));
-    }
+    bool Humeda(int x, int y) { return ReglasRiego.Humeda(tipos[x, y], CubosQueRiegan(x, y)); }
 
     int ContarMojadas()
     {
@@ -443,8 +413,8 @@ public class GameManager : MonoBehaviour
     {
         for (int x = 0; x < ancho; x++)
             for (int y = 0; y < alto; y++)
-                if (tipos[x, y] == TipoCasilla.Tierra)
-                    vistas[x, y].SetHumeda(Humeda(x, y), retardoBase + Cheb(x, y, ox, oy) * 0.07f);
+                if (ReglasRiego.EsFertil(tipos[x, y]))
+                    vistas[x, y].SetRiego(CubosQueRiegan(x, y), retardoBase + Cheb(x, y, ox, oy) * 0.07f);
     }
 
     void Guardar()
@@ -480,6 +450,8 @@ public class GameManager : MonoBehaviour
         Vector3 pos = PosMundo(x, y);
         StartCoroutine(Retrasar(0.34f, () => { if (Fx.I != null) Fx.I.Onda(pos, 2 * RadioAgua + 1); }));
         Sincronizar(x, y, 0.34f);
+        if (tipos[x, y] == TipoCasilla.Arida && CubosQueRiegan(x, y) == 1)
+            ui.Mostrar("Tierra árida: falta otro cubo distinto que llegue hasta aquí");
         DespuesDeAccion(x, y);
     }
 
@@ -506,7 +478,7 @@ public class GameManager : MonoBehaviour
         float maxRetardo = 0f;
         for (int x = 0; x < ancho; x++)
             for (int y = 0; y < alto; y++)
-                if (tipos[x, y] == TipoCasilla.Tierra && coberturas[x, y] == Cobertura.Nada)
+                if (ReglasRiego.EsFertil(tipos[x, y]) && coberturas[x, y] == Cobertura.Nada)
                 {
                     float r = 0.75f + Cheb(x, y, ox, oy) * 0.09f;
                     maxRetardo = Mathf.Max(maxRetardo, r);
@@ -536,7 +508,7 @@ public class GameManager : MonoBehaviour
         float maxD = 0f;
         for (int x = 0; x < ancho; x++)
             for (int y = 0; y < alto; y++)
-                if (tipos[x, y] == TipoCasilla.Tierra)
+                if (ReglasRiego.EsFertil(tipos[x, y]))
                 {
                     float d = Vector3.Distance(PosMundo(x, y), origen);
                     maxD = Mathf.Max(maxD, d);
@@ -576,8 +548,8 @@ public class GameManager : MonoBehaviour
         ui.OcultarVictoria();
         for (int x = 0; x < ancho; x++)
             for (int y = 0; y < alto; y++)
-                if (tipos[x, y] == TipoCasilla.Tierra)
-                    vistas[x, y].Restaurar(coberturas[x, y], Humeda(x, y));
+                if (ReglasRiego.EsFertil(tipos[x, y]))
+                    vistas[x, y].Restaurar(coberturas[x, y], CubosQueRiegan(x, y));
         Mojadas = ContarMojadas();
     }
 

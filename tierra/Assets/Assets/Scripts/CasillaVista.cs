@@ -5,12 +5,12 @@ using UnityEngine;
 // de todas sus animaciones. La lógica del juego está en GameManager.
 public class CasillaVista : MonoBehaviour
 {
-    SpriteRenderer baseR, coverR, extraR, overlayR;
-    Transform baseT, coverT, extraT;
+    SpriteRenderer baseR, coverR, extraR, overlayR, marcaR;
+    Transform baseT, coverT, extraT, marcaT;
 
     TipoCasilla tipo;
     public Cobertura Mostrada { get; private set; }
-    bool humeda;
+    int fuentes;
     int fila;
 
     Vector3 casa;
@@ -48,11 +48,16 @@ public class CasillaVista : MonoBehaviour
         overlayR.sprite = SpriteFactory.Blanco;
         overlayR.color = Color.clear;
         overlayR.sortingOrder = OrdenOverlay;
+        marcaR = Hijo("RiegoArido", out marcaT);
+        marcaR.sortingOrder = 4;
+        marcaT.localPosition = new Vector3(-0.29f, 0.29f, 0f);
+        marcaT.localScale = new Vector3(0.43f, 0.43f, 1f);
         baseR.sortingOrder = 0;
         coverR.flipX = Random.value > 0.5f;
         if (t == TipoCasilla.Roca) baseR.sprite = Tema.Rocas[variante % Tema.Rocas.Length];
         else if (t == TipoCasilla.Muro) baseR.sprite = SpriteFactory.Muro;
-        else baseR.sprite = SpriteFactory.TierraSeca;
+        else baseR.sprite = SpriteSuelo(0);
+        ActualizarMarca(0);
     }
 
     SpriteRenderer Hijo(string nombre, out Transform tr)
@@ -174,18 +179,34 @@ public class CasillaVista : MonoBehaviour
     // =====================================================================
     // Suelo seco / húmedo
     // =====================================================================
-    public void SetHumeda(bool h, float retardo)
+    Sprite SpriteSuelo(int n)
     {
-        if (tipo != TipoCasilla.Tierra || h == humeda) return;
-        humeda = h;
-        Reiniciar(ref coBase, AnimHumeda(h, retardo));
+        if (tipo == TipoCasilla.Arida)
+            return n == 0 ? SpriteFactory.TierraArida : (n == 1 ? SpriteFactory.TierraAridaParcial : SpriteFactory.TierraAridaHumeda);
+        return n > 0 ? SpriteFactory.TierraHumeda : SpriteFactory.TierraSeca;
     }
 
-    IEnumerator AnimHumeda(bool h, float retardo)
+    void ActualizarMarca(int n)
+    {
+        if (tipo == TipoCasilla.Arida) marcaR.sprite = SpriteFactory.MarcaArida[Mathf.Clamp(n, 0, 2)];
+    }
+
+    public void SetRiego(int n, float retardo)
+    {
+        if (!ReglasRiego.EsFertil(tipo)) return;
+        n = tipo == TipoCasilla.Arida ? Mathf.Clamp(n, 0, 2) : (n > 0 ? 1 : 0);
+        if (n == fuentes) return;
+        bool antes = ReglasRiego.Humeda(tipo, fuentes);
+        fuentes = n;
+        ActualizarMarca(n);
+        Reiniciar(ref coBase, AnimRiego(n, retardo, !antes && ReglasRiego.Humeda(tipo, n)));
+    }
+
+    IEnumerator AnimRiego(int n, float retardo, bool acabaDeMojarse)
     {
         if (retardo > 0f) yield return new WaitForSeconds(retardo);
-        baseR.sprite = h ? SpriteFactory.TierraHumeda : SpriteFactory.TierraSeca;
-        if (h && Fx.I != null) Fx.I.Destello(transform.position);
+        baseR.sprite = SpriteSuelo(n);
+        if (acabaDeMojarse && Fx.I != null) Fx.I.Destello(transform.position);
         for (float t = 0f; t < 1f; t += Time.deltaTime / 0.3f)
         {
             float s = 1f + Mathf.Sin(t * Mathf.PI) * 0.07f;
@@ -196,15 +217,17 @@ public class CasillaVista : MonoBehaviour
     }
 
     // Pone el estado de golpe (al deshacer), con un pequeño rebote si algo cambió.
-    public void Restaurar(Cobertura c, bool h)
+    public void Restaurar(Cobertura c, int n)
     {
-        if (tipo != TipoCasilla.Tierra) return;
-        bool cambio = c != Mostrada || h != humeda;
+        if (!ReglasRiego.EsFertil(tipo)) return;
+        n = tipo == TipoCasilla.Arida ? Mathf.Clamp(n, 0, 2) : (n > 0 ? 1 : 0);
+        bool cambio = c != Mostrada || n != fuentes;
         if (!cambio) return;
         Parar(ref coCover);
         Parar(ref coBase);
-        humeda = h;
-        baseR.sprite = h ? SpriteFactory.TierraHumeda : SpriteFactory.TierraSeca;
+        fuentes = n;
+        baseR.sprite = SpriteSuelo(n);
+        ActualizarMarca(n);
         baseT.localScale = Vector3.one;
         Mostrada = c;
         LimpiarCover();
@@ -384,7 +407,7 @@ public class CasillaVista : MonoBehaviour
 
     public void Celebrar(float retardo)
     {
-        if (tipo != TipoCasilla.Tierra) return;
+        if (!ReglasRiego.EsFertil(tipo)) return;
         Reiniciar(ref coCelebrar, AnimCelebrar(retardo));
     }
 

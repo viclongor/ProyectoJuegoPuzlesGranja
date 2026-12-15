@@ -60,8 +60,7 @@ public partial class Interfaz : MonoBehaviour
         Mostrar("Nivel " + (gm.NivelActual + 1) + ": " + d.nombre);
         if (!reinicio && pantalla == Pantalla.Ninguna)
         {
-            if (gm.NivelActual == 0) AbrirTutorial(0);                              // el nivel 1 enseña a jugar
-            else if (gm.NivelActual == Levels.PrimerNivel(1)) AbrirTutorial(1);   // el Mundo 2 enseña la piedra muro
+            if (gm.NivelActual == Levels.PrimerNivel(gm.MundoActual)) AbrirTutorial(gm.MundoActual);
         }
     }
 
@@ -388,6 +387,10 @@ public partial class Interfaz : MonoBehaviour
                 : "Toca un cubo puesto, o clic derecho, para recogerlo";
         if (gm.NivelActual == Levels.PrimerNivel(1))
             return "Las piedras muro cortan el agua: la tierra de detrás no se moja";
+        if (gm.NivelActual == Levels.PrimerNivel(2))
+            return "Tierra agrietada: necesita 2 cubos distintos que lleguen hasta ella";
+        if (gm.NivelActual == Levels.PrimerNivel(2) + 1)
+            return "Un cubo sobre tierra árida cuenta como uno: necesita otro distinto";
         return null;
     }
 
@@ -466,7 +469,7 @@ public partial class Interfaz : MonoBehaviour
         else
         {
             linea1 = "Nivel " + Levels.NumeroEnMundo(n) + " superado";
-            linea2 = "Toda la tierra fértil está mojada";
+            linea2 = gm.MundoActual == 2 ? "¡Toda la tierra, incluso la árida, está mojada!" : "Toda la tierra fértil está mojada";
         }
         Texto(new Rect(r.x + u * 0.3f, r.y + u * 2.6f, r.width - u * 0.6f, u * 0.6f), linea1,
             u * 0.36f, MarronTexto, TextAnchor.MiddleCenter, true, false);
@@ -516,7 +519,7 @@ public partial class Interfaz : MonoBehaviour
             var datosMundo = Levels.Mundos[m];
             int primero = Levels.PrimerNivel(m);
             bool mundoLibre = gm.NivelDesbloqueado(primero);
-            Color colorMundo = datosMundo.otono ? new Color(0.75f, 0.4f, 0.12f) : new Color(0.25f, 0.5f, 0.18f);
+            Color colorMundo = Tema.ColorMundo(m);
             Texto(new Rect(r.x + gap, y, w - 2f * gap, hTitulo),
                 "Mundo " + (m + 1) + " · " + datosMundo.nombre + (mundoLibre ? "" : "  (bloqueado)"),
                 u * 0.36f, colorMundo, TextAnchor.MiddleLeft, true, false);
@@ -532,7 +535,7 @@ public partial class Interfaz : MonoBehaviour
                 bool hecho = gm.NivelCompletado(i);
                 bool actual = i == gm.NivelActual;
                 Color fondo = actual ? Amarillo
-                    : (hecho ? (datosMundo.otono ? new Color(0.98f, 0.75f, 0.5f) : new Color(0.72f, 0.9f, 0.56f)) : Crema);
+                    : (hecho ? Tema.ColorCompletado(m) : Crema);
                 if (Boton(rc, fondo, libre ? null : SpriteFactory.IcoCandado, null, MarronTexto, libre))
                 {
                     gm.CargarNivel(i);
@@ -586,7 +589,7 @@ public partial class Interfaz : MonoBehaviour
 
         float a = t < TCubrir ? t / TCubrir : (t < TTitulo ? 1f : 1f - (t - TTitulo) / (TFin - TTitulo));
         var datos = Levels.Mundos[mundoTransicion];
-        Color fondo = datos.otono ? new Color(0.45f, 0.25f, 0.1f) : new Color(0.2f, 0.4f, 0.15f);
+        Color fondo = Tema.ColorTransicion(mundoTransicion);
         Color old = GUI.color;
         GUI.color = new Color(fondo.r, fondo.g, fondo.b, a);
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
@@ -598,9 +601,11 @@ public partial class Interfaz : MonoBehaviour
             float tam = u * (0.35f + hv * 0.35f);
             float y = Mathf.Repeat(hd * Screen.height + t * Screen.height * (0.25f + hv * 0.2f), Screen.height + tam) - tam;
             float x = hx * Screen.width + Mathf.Sin(t * 2f + i) * u * 0.5f;
-            Color c = datos.otono ? Tema.ColorHojaCayendo(i) : new Color(0.45f, 0.75f, 0.3f);
+            Color c = datos.verano ? (i % 2 == 0 ? new Color(1f, 0.82f, 0.3f) : new Color(1f, 0.63f, 0.22f))
+                : (datos.otono ? Tema.ColorHojaCayendo(i) : new Color(0.45f, 0.75f, 0.3f));
             GUI.color = new Color(c.r, c.g, c.b, a);
-            GUI.DrawTexture(new Rect(x, y, tam, tam * (0.4f + 0.6f * Mathf.Abs(Mathf.Sin(t * 3f + i)))), SpriteFactory.Hoja.texture);
+            Texture adorno = datos.verano ? SpriteFactory.Chispa.texture : SpriteFactory.Hoja.texture;
+            GUI.DrawTexture(new Rect(x, y, tam, tam * (0.4f + 0.6f * Mathf.Abs(Mathf.Sin(t * 3f + i)))), adorno);
         }
         GUI.color = old;
 

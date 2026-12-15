@@ -10,6 +10,7 @@ on:
       - 'tierra/**'
       - 'scripts/build-linux.sh'
       - 'scripts/test-lan.py'
+      - 'scripts/test-verano.py'
       - '.github/workflows/linux.yml'
 
 permissions:
@@ -23,6 +24,9 @@ jobs:
     steps:
       - name: Descargar el repositorio
         uses: actions/checkout@v4
+
+      - name: Comprobar niveles y reglas de verano
+        run: python3 scripts/test-verano.py
 
       - name: Comprobar credenciales de Unity
         env:
@@ -68,6 +72,10 @@ jobs:
           versioning: None
           dockerShmSize: 1025m
           dockerCpuLimit: '2'
+
+      - name: Probar verano en el ejecutable de Unity
+        timeout-minutes: 5
+        run: python3 scripts/test-verano.py --player build/StandaloneLinux64
 
       - name: Probar LAN con un anfitrión y dos clientes
         timeout-minutes: 5

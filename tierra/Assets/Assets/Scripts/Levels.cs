@@ -1,5 +1,6 @@
 // Definición de mundos y niveles.
 //   '.' = tierra fértil (hay que mojarla)
+//   'A' = tierra árida (necesita dos cubos distintos que la alcancen)
 //   '#' = roca (no se moja)
 //   'M' = piedra muro (no se moja y corta el agua: la tierra que queda detrás de ella
 //         en línea recta desde el cubo no se moja)
@@ -12,6 +13,7 @@ public class MundoData
     public string nombre;
     public string descripcion;
     public bool otono;
+    public bool verano;
 }
 
 public class LevelData
@@ -28,6 +30,7 @@ public static class Levels
     {
         new MundoData { nombre = "Primavera", descripcion = "Moja la tierra y haz crecer el trigo", otono = false },
         new MundoData { nombre = "Otoño", descripcion = "Nuevas piedras muro: cortan el paso del agua", otono = true },
+        new MundoData { nombre = "Verano", descripcion = "Tierra árida: necesita agua de dos cubos distintos", verano = true },
     };
 
     public static int PrimerNivel(int mundo)
@@ -406,6 +409,91 @@ public static class Levels
             "##..#.........",
             "......#......#",
             ".#.#..#..#..M.",
+        }},
+        // ===================== MUNDO 3 · VERANO =====================
+        // 5x3 · un cubo basta para la tierra normal, pero no para la árida
+        new LevelData { nombre = "Un cubo no basta", cubos = 2, mundo = 2, filas = new[] {
+            "#...#",
+            "..A..",
+            "#...#",
+        }},
+        // 7x5 · cuatro tierras áridas en el cruce de los dos alcances
+        new LevelData { nombre = "Doble riego", cubos = 2, mundo = 2, filas = new[] {
+            "##...##",
+            "..A.A..",
+            "...#...",
+            "..A.A..",
+            "##...##",
+        }},
+        // 9x5 · cruces de charcos
+        new LevelData { nombre = "Cruce de charcos", cubos = 3, mundo = 2, filas = new[] {
+            "#...#...#",
+            "..A...A..",
+            "...#.#...",
+            "..A...A..",
+            "#...#...#",
+        }},
+        // 13x5 · repartir el agua a lo largo del campo
+        new LevelData { nombre = "Bajo el sol", cubos = 4, mundo = 2, filas = new[] {
+            "#...#...#...#",
+            "..A...A...A..",
+            "...#.#...#...",
+            "..A...A...A..",
+            "#...#...#...#",
+        }},
+        // 7x5 · tierras áridas en los extremos
+        new LevelData { nombre = "Suelo agrietado", cubos = 4, mundo = 2, filas = new[] {
+            "#..A..#",
+            "..#.#..",
+            "A.#.#.A",
+            "..#.#..",
+            "#..A..#",
+        }},
+        // 9x5 · los muros también cortan el segundo riego
+        new LevelData { nombre = "La acequia", cubos = 4, mundo = 2, filas = new[] {
+            "#...#...#",
+            "..A...A..",
+            "...M.M...",
+            "..A...A..",
+            "#...#...#",
+        }},
+        // 9x7 · cinco tierras áridas repartidas
+        new LevelData { nombre = "Oasis", cubos = 5, mundo = 2, filas = new[] {
+            "#...#...#",
+            "..A...A..",
+            "...#.#...",
+            "##..A..##",
+            "...#.#...",
+            "..A...A..",
+            "#...#...#",
+        }},
+        // 9x7 · muros que separan los cruces
+        new LevelData { nombre = "Sombras del mediodía", cubos = 6, mundo = 2, filas = new[] {
+            "#...#...#",
+            "..A...A..",
+            "...M.M...",
+            "##..A..##",
+            "...M.M...",
+            "..A...A..",
+            "#...#...#",
+        }},
+        // 13x5 · tierras áridas en dos extremos del campo
+        new LevelData { nombre = "Campos sedientos", cubos = 6, mundo = 2, filas = new[] {
+            "#..A..#..A..#",
+            "..###...###..",
+            "A.#.#.A.#.#.A",
+            "..###...###..",
+            "#..A..#..A..#",
+        }},
+        // 13x7 · último desafío con rocas y muros
+        new LevelData { nombre = "Girasoles al sol", cubos = 8, mundo = 2, filas = new[] {
+            "#...#...#...#",
+            "..A...A...A..",
+            "...M.M...M...",
+            "##..A..#..A##",
+            "...M.M...M...",
+            "..A...A...A..",
+            "#...#...#...#",
         }},
     };
 }

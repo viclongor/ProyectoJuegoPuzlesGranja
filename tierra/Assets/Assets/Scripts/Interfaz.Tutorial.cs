@@ -3,7 +3,7 @@ using UnityEngine;
 // Ventana emergente "Cómo jugar" con un vídeo animado que se reproduce en bucle.
 // El vídeo se dibuja en tiempo real con los mismos gráficos del juego: no necesita ningún
 // archivo de vídeo y se ve igual en móvil y en ordenador.
-// Hay un guion por mundo: el del Mundo 1 explica el juego y el del Mundo 2 la piedra muro.
+// Hay un guion por mundo: riego, piedras muro y tierra árida.
 public partial class Interfaz
 {
     bool tutorial;
@@ -21,8 +21,8 @@ public partial class Interfaz
     class Guion
     {
         public string titulo;
-        public bool otono;
-        public string[] mapa;                 // de arriba abajo: '.' tierra, '#' roca, 'M' piedra muro
+        public bool otono, verano;
+        public string[] mapa;                 // de arriba abajo: '.' tierra, 'A' árida, '#' roca, 'M' muro
         public Vector2Int[] cubos;            // dónde se echa cada cubo...
         public float[] tCubos;                // ...y cuándo
         public Vector2Int toqueMal;           // casilla que se toca por error (tiembla en rojo)
@@ -40,31 +40,47 @@ public partial class Interfaz
 
         public bool Alcanza(Vector2Int w, int tx, int ty)
         {
-            int dx = tx - w.x, dy = ty - w.y;
-            int d = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy));
-            if (d > GameManager.RadioAgua) return false;
-            if (d <= 1) return true;
-            for (int a = Min(dx); a <= Max(dx); a++)
-                for (int b = Min(dy); b <= Max(dy); b++)
-                {
-                    int mx = w.x + a, my = w.y + b;
-                    if (mx >= 0 && my >= 0 && mx < W && my < H && En(mx, my) == 'M') return false;
-                }
+            return ReglasRiego.Alcanza(w.x, w.y, tx, ty, (mx, my) => mx >= 0 && my >= 0 && mx < W && my < H && En(mx, my) == 'M');
+        }
+
+        public bool EsFertil(int x, int y) { return x >= 0 && y >= 0 && x < W && y < H && ReglasRiego.EsFertil(ReglasRiego.DesdeCaracter(En(x, y))); }
+
+        float TiempoLlegada(int i, int x, int y)
+        {
+            if (!EsFertil(cubos[i].x, cubos[i].y) || !Alcanza(cubos[i], x, y)) return 999f;
+            int d = Mathf.Max(Mathf.Abs(x - cubos[i].x), Mathf.Abs(y - cubos[i].y));
+            return tCubos[i] + 0.4f + d * 0.12f;
+        }
+
+        bool Distinto(int i)
+        {
+            for (int j = 0; j < cubos.Length; j++)
+                if (j != i && cubos[j] == cubos[i] && (tCubos[j] < tCubos[i] || (tCubos[j] == tCubos[i] && j < i))) return false;
             return true;
         }
-        static int Min(int d) { return d == 2 ? 1 : (d == -2 ? -1 : (d == -1 ? -1 : 0)); }
-        static int Max(int d) { return d == 2 ? 1 : (d == -2 ? -1 : (d == 1 ? 1 : 0)); }
 
-        // Momento en que se moja la casilla (999 si nunca).
+        // Momento en que se moja la casilla (999 si nunca). La tierra árida necesita dos posiciones distintas.
         public float TiempoMojado(int x, int y)
         {
-            float t = 999f;
+            if (!EsFertil(x, y)) return 999f;
+            int necesita = ReglasRiego.Requiere(ReglasRiego.DesdeCaracter(En(x, y)));
+            float primero = 999f, segundo = 999f;
             for (int i = 0; i < cubos.Length; i++)
             {
-                int d = Mathf.Max(Mathf.Abs(x - cubos[i].x), Mathf.Abs(y - cubos[i].y));
-                if (Alcanza(cubos[i], x, y)) t = Mathf.Min(t, tCubos[i] + 0.4f + d * 0.12f);
+                if (!Distinto(i)) continue;
+                float t = TiempoLlegada(i, x, y);
+                if (t < primero) { segundo = primero; primero = t; }
+                else if (t < segundo) segundo = t;
             }
-            return t;
+            return necesita == 2 ? segundo : primero;
+        }
+
+        public int Fuentes(int x, int y, float tv)
+        {
+            int n = 0;
+            for (int i = 0; i < cubos.Length; i++)
+                if (Distinto(i) && tv >= TiempoLlegada(i, x, y)) n++;
+            return n;
         }
 
         public bool EsCubo(int x, int y)
@@ -77,7 +93,7 @@ public partial class Interfaz
     // ------------------------------------------------------------------
     // Guiones
     // ------------------------------------------------------------------
-    static Guion guionMundo1, guionMundo2;
+    static Guion guionMundo1, guionMundo2, guionMundo3;
 
     static Guion GuionMundo1()
     {
@@ -146,12 +162,43 @@ public partial class Interfaz
         return g;
     }
 
+    static Guion GuionMundo3()
+    {
+        if (guionMundo3 != null) return guionMundo3;
+        var p1 = new Vector2Int(1, 1); var p2 = new Vector2Int(3, 1);
+        var g = new Guion
+        {
+            titulo = "Mundo 3: la tierra árida",
+            verano = true,
+            mapa = new[] { "#...#", "..A..", "#...#" },
+            cubos = new[] { p1, p2 },
+            tCubos = new[] { 3f, 7.1f },
+            tCultivos = 8.3f,
+            tCartel = 10.1f,
+            duracion = 13.5f,
+            subtitulos = new[]
+            {
+                new Subtitulo(0f, 2f, "En verano, la tierra agrietada está árida"),
+                new Subtitulo(2f, 3.6f, "Echa un cubo: el agua llega hasta la casilla árida"),
+                new Subtitulo(3.6f, 6.3f, "Un solo cubo no basta: mira el indicador con un círculo lleno"),
+                new Subtitulo(6.3f, 8.3f, "Haz que un segundo cubo distinto llegue a la misma casilla"),
+                new Subtitulo(8.3f, 10.1f, "¡Los dos círculos llenos! La tierra árida ya está mojada"),
+                new Subtitulo(10.1f, 13.5f, "Los girasoles crecen cuando toda la tierra está mojada"),
+            },
+            manoT = new[] { 0f, 2f, 2.8f, 6.3f, 6.9f, 7.8f, 8.6f, 13.5f },
+        };
+        Vector2 f = g.Fuera;
+        g.manoP = new[] { f, f, (Vector2)p1, (Vector2)p1, (Vector2)p2, (Vector2)p2, f, f };
+        guionMundo3 = g;
+        return g;
+    }
+
     // Medidas del vídeo en el fotograma actual
     float vTs, vBx, vBy;
 
     public void AbrirTutorial(int mundo)
     {
-        guion = mundo == 0 ? GuionMundo1() : GuionMundo2();
+        guion = mundo == 2 ? GuionMundo3() : (mundo == 1 ? GuionMundo2() : GuionMundo1());
         tutorial = true;
         selector = false;
         tAbrirTutorial = Time.time;
@@ -177,7 +224,7 @@ public partial class Interfaz
         Matrix4x4 prev = GUI.matrix;
         GUIUtility.ScaleAroundPivot(new Vector2(s, s), r.center);
 
-        Color colCab = guion.otono ? new Color(0.82f, 0.45f, 0.15f) : new Color(0.33f, 0.6f, 0.25f);
+        Color colCab = Tema.ColorCabecera(guion.verano ? 2 : (guion.otono ? 1 : 0));
         CajaConSombra(r, Crema);
         Rect cab = new Rect(r.x, r.y, r.width, hCab);
         Caja(cab, colCab);
@@ -246,7 +293,8 @@ public partial class Interfaz
     void DibujarVideo(Guion g, float vw, float vh, float tv)
     {
         // fondo de césped
-        Tex(new Rect(0, 0, vw, vh), Texture2D.whiteTexture, g.otono ? new Color(0.6f, 0.42f, 0.2f) : new Color(0.36f, 0.58f, 0.28f));
+        Tex(new Rect(0, 0, vw, vh), Texture2D.whiteTexture, g.verano ? new Color(0.73f, 0.54f, 0.25f)
+            : (g.otono ? new Color(0.6f, 0.42f, 0.2f) : new Color(0.36f, 0.58f, 0.28f)));
 
         float hud = vh * 0.17f;
         vTs = Mathf.Min(vw / (g.W + 0.9f), (vh - hud) / (g.H + 0.9f));
@@ -256,7 +304,7 @@ public partial class Interfaz
         // marco de madera
         Caja(new Rect(vBx - vTs * 0.2f, vBy - vTs * 0.2f, g.W * vTs + vTs * 0.4f, g.H * vTs + vTs * 0.4f), new Color(0.5f, 0.34f, 0.2f));
 
-        Sprite[] rocas = g.otono ? SpriteFactory.RocaOtono : SpriteFactory.Roca;
+        Sprite[] rocas = g.otono || g.verano ? SpriteFactory.RocaOtono : SpriteFactory.Roca;
 
         // suelo
         for (int x = 0; x < g.W; x++)
@@ -273,8 +321,17 @@ public partial class Interfaz
                 else if (t == 'M') Tex(c, SpriteFactory.Muro.texture, Color.white);
                 else
                 {
-                    bool mojada = tv >= g.TiempoMojado(x, y);
-                    Tex(c, (mojada ? SpriteFactory.TierraHumeda : SpriteFactory.TierraSeca).texture, Color.white);
+                    if (t == 'A')
+                    {
+                        int fuentes = g.Fuentes(x, y, tv);
+                        Sprite suelo = fuentes == 0 ? SpriteFactory.TierraArida : (fuentes == 1 ? SpriteFactory.TierraAridaParcial : SpriteFactory.TierraAridaHumeda);
+                        Tex(c, suelo.texture, Color.white);
+                    }
+                    else
+                    {
+                        bool mojada = tv >= g.TiempoMojado(x, y);
+                        Tex(c, (mojada ? SpriteFactory.TierraHumeda : SpriteFactory.TierraSeca).texture, Color.white);
+                    }
                 }
                 if (temblando) Tex(c, Texture2D.whiteTexture, new Color(1f, 0.25f, 0.2f, 0.45f * (1f - k)));
             }
@@ -285,7 +342,7 @@ public partial class Interfaz
         for (int x = 0; x < g.W; x++)
             for (int y = 0; y < g.H; y++)
             {
-                if (g.En(x, y) != '.') continue;
+                if (!g.EsFertil(x, y)) continue;
                 float tm = g.TiempoMojado(x, y);
                 float km = (tv - tm) / 0.4f;
                 if (km >= 0f && km < 1f)
@@ -308,11 +365,22 @@ public partial class Interfaz
             DibujarOnda(g, g.cubos[i], g.tCubos[i], tv);
         }
 
+        // Los dos indicadores de la tierra árida se ven también encima de un charco.
+        for (int x = 0; x < g.W; x++)
+            for (int y = 0; y < g.H; y++)
+                if (g.En(x, y) == 'A')
+                {
+                    Rect c = CeldaVideo(g, x, y);
+                    int fuentes = Mathf.Clamp(g.Fuentes(x, y, tv), 0, 2);
+                    Tex(new Rect(c.x + c.width * 0.02f, c.y + c.height * 0.02f, c.width * 0.43f, c.height * 0.32f),
+                        SpriteFactory.MarcaArida[fuentes].texture, Color.white);
+                }
+
         // cultivos (de arriba abajo para que se solapen bien)
         for (int y = g.H - 1; y >= 0; y--)
             for (int x = 0; x < g.W; x++)
             {
-                if (g.En(x, y) != '.' || g.EsCubo(x, y)) continue;
+                if (!g.EsFertil(x, y) || g.EsCubo(x, y)) continue;
                 DibujarCultivoVideo(g, x, y, tv);
             }
 
@@ -350,7 +418,7 @@ public partial class Interfaz
         else if (e < 0.24f) { tex = SpriteFactory.Joven.texture; k = Ease.OutCubic((e - 0.12f) / 0.12f); }
         else
         {
-            tex = (g.otono ? SpriteFactory.Calabaza : SpriteFactory.Maduro).texture;
+            tex = (g.verano ? SpriteFactory.Girasol : (g.otono ? SpriteFactory.Calabaza : SpriteFactory.Maduro)).texture;
             k = Ease.OutBack((e - 0.24f) / 0.32f);
         }
         float sx = Mathf.LerpUnclamped(1.25f, 1f, k);
@@ -425,7 +493,7 @@ public partial class Interfaz
         for (int x = 0; x < g.W; x++)
             for (int y = 0; y < g.H; y++)
             {
-                if (g.En(x, y) != '.') continue;
+                if (!g.EsFertil(x, y)) continue;
                 total++;
                 if (tv >= g.TiempoMojado(x, y)) mojadas++;
             }
@@ -484,10 +552,11 @@ public partial class Interfaz
         float e = tv - g.tCartel;
         if (e < 0f) return;
 
-        Color[] paleta = g.otono
-            ? new[] { new Color(0.93f, 0.52f, 0.15f), new Color(0.82f, 0.26f, 0.14f), new Color(0.96f, 0.77f, 0.25f), Color.white }
+        Color[] paleta = g.verano
+            ? new[] { new Color(1f, 0.82f, 0.22f), new Color(1f, 0.65f, 0.2f), new Color(0.4f, 0.78f, 1f), Color.white }
+            : (g.otono ? new[] { new Color(0.93f, 0.52f, 0.15f), new Color(0.82f, 0.26f, 0.14f), new Color(0.96f, 0.77f, 0.25f), Color.white }
             : new[] { new Color(1f, 0.82f, 0.25f), new Color(0.45f, 0.85f, 0.35f), new Color(0.4f, 0.75f, 1f),
-                      new Color(1f, 0.45f, 0.5f), Color.white, new Color(0.8f, 0.55f, 1f) };
+                      new Color(1f, 0.45f, 0.5f), Color.white, new Color(0.8f, 0.55f, 1f) });
         for (int i = 0; i < 40; i++)
         {
             float hx = Lienzo.Hash(i, 1, 77), hv = Lienzo.Hash(i, 2, 77), hd = Lienzo.Hash(i, 3, 77);

@@ -23,6 +23,9 @@ public static class SpriteFactory
     // Mundo de otoño
     public static Sprite Muro, CespedOtono, HierbaSeca, Calabaza;
     public static Sprite[] RocaOtono, HojasSuelo;
+    // Mundo de verano
+    public static Sprite TierraArida, TierraAridaParcial, TierraAridaHumeda, CespedVerano, HierbaVerano, Girasol;
+    public static Sprite[] MarcaArida, AdornosVerano;
 
     static bool hecho;
 
@@ -95,6 +98,15 @@ public static class SpriteFactory
             CrearHojaSuelo(C(0.82f, 0.26f, 0.14f)),
             CrearHojaSuelo(C(0.96f, 0.77f, 0.25f)),
         };
+
+        TierraArida = CrearTierraArida(0);
+        TierraAridaParcial = CrearTierraArida(1);
+        TierraAridaHumeda = CrearTierraArida(2);
+        MarcaArida = new[] { CrearMarcaArida(0), CrearMarcaArida(1), CrearMarcaArida(2) };
+        CespedVerano = CrearCesped(C(0.62f, 0.45f, 0.22f), C(0.82f, 0.64f, 0.32f), false);
+        HierbaVerano = CrearHierba(C(0.56f, 0.46f, 0.15f), C(0.83f, 0.7f, 0.3f));
+        Girasol = CrearGirasol();
+        AdornosVerano = new[] { CrearFlor(C(1f, 0.78f, 0.22f)), CrearFlor(C(1f, 0.9f, 0.47f)), CrearHojaSuelo(C(0.85f, 0.57f, 0.2f)) };
     }
 
     static readonly Vector2 Centro = new Vector2(0.5f, 0.5f);
@@ -696,6 +708,88 @@ public static class SpriteFactory
         L.Forma((x, y) => Lienzo.Segmento(x, y, 3f, 4.6f, 13f, 11.4f, 0.35f), Lienzo.Escalar(c, 0.7f));
         L.Forma((x, y) => Lienzo.Segmento(x, y, 1.5f, 3.5f, 3.5f, 5f, 0.5f), C(0.45f, 0.3f, 0.15f));
         return L.CrearSprite(Centro, 16);
+    }
+
+    // =====================================================================
+    // Mundo de verano
+    // =====================================================================
+    static Sprite CrearTierraArida(int estado)
+    {
+        var L = new Lienzo(32, 32, E);
+        Color baseC = estado == 0 ? C(0.82f, 0.63f, 0.34f) : (estado == 1 ? C(0.69f, 0.49f, 0.29f) : C(0.43f, 0.32f, 0.22f));
+        L.Rellenar((x, y) =>
+        {
+            float n = Lienzo.Ruido(x * 0.32f, y * 0.3f, 121 + estado) * 0.6f + Lienzo.Ruido(x * 1.1f, y * 1.1f, 140) * 0.4f;
+            float f = 0.86f + n * 0.25f;
+            return Lienzo.Escalar(baseC, f * Bisel(x, y));
+        });
+        var rnd = new System.Random(151 + estado);
+        for (int i = 0; i < 12; i++)
+        {
+            float px = 2f + R(rnd) * 28f, py = 2f + R(rnd) * 28f, radio = 0.4f + R(rnd) * 0.4f;
+            L.Forma((x, y) => Lienzo.Circulo(x, y, px, py, radio), Lienzo.Escalar(baseC, 1.22f));
+        }
+        Vector2[][] grietas =
+        {
+            new[] { new Vector2(1, 9), new Vector2(7, 11), new Vector2(12, 9), new Vector2(17, 13), new Vector2(23, 11), new Vector2(30, 13) },
+            new[] { new Vector2(10, 1), new Vector2(12, 5), new Vector2(12, 9), new Vector2(15, 17), new Vector2(13, 23), new Vector2(17, 31) },
+            new[] { new Vector2(3, 22), new Vector2(8, 20), new Vector2(13, 23), new Vector2(21, 23), new Vector2(26, 28), new Vector2(31, 27) },
+            new[] { new Vector2(23, 11), new Vector2(25, 6), new Vector2(29, 4) },
+            new[] { new Vector2(8, 20), new Vector2(6, 15), new Vector2(7, 11) },
+        };
+        Color grieta = estado == 2 ? C(0.19f, 0.16f, 0.13f, 0.65f) : C(0.31f, 0.18f, 0.1f, 0.85f);
+        Color borde = estado == 2 ? C(0.56f, 0.44f, 0.29f, 0.45f) : C(1f, 0.8f, 0.48f, 0.65f);
+        foreach (var camino in grietas)
+            for (int i = 1; i < camino.Length; i++)
+            {
+                Vector2 a = camino[i - 1], b = camino[i];
+                L.Forma((x, y) => Lienzo.Segmento(x, y, a.x + 0.35f, a.y - 0.45f, b.x + 0.35f, b.y - 0.45f, 0.7f), borde);
+                L.Forma((x, y) => Lienzo.Segmento(x, y, a.x, a.y, b.x, b.y, estado == 2 ? 0.35f : 0.65f), grieta);
+            }
+        if (estado == 2)
+            for (int i = 0; i < 7; i++)
+            {
+                float px = 4f + R(rnd) * 24f, py = 4f + R(rnd) * 24f;
+                L.Forma((x, y) => Lienzo.Elipse(x, y, px, py, 1.2f, 0.55f), C(0.65f, 0.87f, 1f, 0.65f));
+            }
+        return L.CrearSprite(Centro, 32);
+    }
+
+    // Dos indicadores vacíos, uno lleno o ambos llenos: se distinguen sin depender del color.
+    static Sprite CrearMarcaArida(int n)
+    {
+        var L = new Lienzo(32, 24, E);
+        L.Forma((x, y) => Lienzo.Caja(x, y, 16f, 12f, 14.5f, 9f, 6f), C(0.21f, 0.14f, 0.08f, 0.82f));
+        for (int i = 0; i < 2; i++)
+        {
+            float cx = i == 0 ? 9.5f : 22.5f;
+            L.Forma((x, y) => Mathf.Abs(Lienzo.Circulo(x, y, cx, 12f, 4.1f)) - 1f, C(1f, 0.87f, 0.56f, 0.95f));
+            if (i < n) L.Forma((x, y) => Lienzo.Circulo(x, y, cx, 12f, 2.8f), C(0.43f, 0.82f, 1f));
+        }
+        return L.CrearSprite(Centro, 32);
+    }
+
+    static Sprite CrearGirasol()
+    {
+        var L = BaseCultivo();
+        L.Forma((x, y) => Lienzo.Segmento(x, y, 16f, 3f, 16f, 29f, 1.25f), C(0.27f, 0.53f, 0.2f));
+        HojaEn(L, 10f, 13f, 6.2f, 2.7f, 35f, C(0.33f, 0.63f, 0.22f));
+        HojaEn(L, 22f, 18f, 6.3f, 2.8f, -30f, C(0.27f, 0.58f, 0.2f));
+        for (int i = 0; i < 10; i++)
+        {
+            float ang = i * 36f, a = ang * Mathf.Deg2Rad;
+            float px = 16f + Mathf.Cos(a) * 6.8f, py = 29f + Mathf.Sin(a) * 6.8f;
+            L.Forma((x, y) => Lienzo.Elipse(x, y, px, py, 4.1f, 2.25f, ang), i % 2 == 0 ? C(1f, 0.78f, 0.17f) : C(1f, 0.87f, 0.28f));
+        }
+        L.Forma((x, y) => Lienzo.Circulo(x, y, 16f, 29f, 4.8f), C(0.43f, 0.24f, 0.1f));
+        L.Forma((x, y) => Lienzo.Circulo(x, y, 16f, 29f, 3.5f), C(0.65f, 0.39f, 0.13f));
+        for (int i = 0; i < 5; i++)
+        {
+            float a = i * 72f * Mathf.Deg2Rad;
+            float px = 16f + Mathf.Cos(a) * 2f, py = 29f + Mathf.Sin(a) * 2f;
+            L.Forma((x, y) => Lienzo.Circulo(x, y, px, py, 0.55f), C(0.3f, 0.16f, 0.08f));
+        }
+        return L.CrearSprite(PivoteCultivo, 32);
     }
 
     // =====================================================================
