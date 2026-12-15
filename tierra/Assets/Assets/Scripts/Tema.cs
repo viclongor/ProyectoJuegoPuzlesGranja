@@ -1,9 +1,9 @@
 using UnityEngine;
 
-// Aspecto del mundo actual: primavera, verano, otoño e invierno.
+// Aspecto del mundo actual: primavera, verano, otoño, invierno y el desafío extra.
 public static class Tema
 {
-    public static bool Otono, Verano, Invierno;
+    public static bool Otono, Verano, Invierno, Extra;
 
     public static Sprite Cesped { get { return Invierno ? SpriteFactory.CespedInvierno : (Verano ? SpriteFactory.CespedVerano : (Otono ? SpriteFactory.CespedOtono : SpriteFactory.Cesped)); } }
     public static Sprite Hierba { get { return Invierno ? SpriteFactory.HierbaInvierno : (Verano ? SpriteFactory.HierbaVerano : (Otono ? SpriteFactory.HierbaSeca : SpriteFactory.Hierba)); } }
@@ -12,13 +12,14 @@ public static class Tema
     public static Sprite CultivoFinal { get { return Invierno ? SpriteFactory.CultivoInvierno : (Verano ? SpriteFactory.Girasol : (Otono ? SpriteFactory.Calabaza : SpriteFactory.Maduro)); } }
     public static Texture IconoCultivo { get { return CultivoFinal.texture; } }
 
-    public static Color FondoCamara { get { return Invierno ? new Color(0.53f, 0.75f, 0.88f) : (Verano ? new Color(0.66f, 0.49f, 0.23f) : (Otono ? new Color(0.55f, 0.38f, 0.19f) : new Color(0.33f, 0.55f, 0.26f))); } }
-    public static Color Panel { get { return Invierno ? new Color(0.12f, 0.28f, 0.42f, 0.9f) : (Verano ? new Color(0.37f, 0.23f, 0.09f, 0.9f) : (Otono ? new Color(0.3f, 0.17f, 0.08f, 0.9f) : new Color(0.16f, 0.24f, 0.12f, 0.9f))); } }
-    public static Color Cabecera { get { return ColorCabecera(Invierno ? Levels.Invierno : (Verano ? Levels.Verano : (Otono ? Levels.Otono : Levels.Primavera))); } }
-    public static Color TituloNivel { get { return Invierno ? new Color(0.85f, 0.97f, 1f) : (Otono || Verano ? new Color(1f, 0.88f, 0.62f) : new Color(1f, 0.95f, 0.75f)); } }
+    public static Color FondoCamara { get { return Extra ? new Color(0.5f, 0.48f, 0.72f) : (Invierno ? new Color(0.53f, 0.75f, 0.88f) : (Verano ? new Color(0.66f, 0.49f, 0.23f) : (Otono ? new Color(0.55f, 0.38f, 0.19f) : new Color(0.33f, 0.55f, 0.26f)))); } }
+    public static Color Panel { get { return Extra ? new Color(0.23f, 0.18f, 0.38f, 0.9f) : (Invierno ? new Color(0.12f, 0.28f, 0.42f, 0.9f) : (Verano ? new Color(0.37f, 0.23f, 0.09f, 0.9f) : (Otono ? new Color(0.3f, 0.17f, 0.08f, 0.9f) : new Color(0.16f, 0.24f, 0.12f, 0.9f)))); } }
+    public static Color Cabecera { get { return ColorCabecera(Extra ? Levels.Extra : (Invierno ? Levels.Invierno : (Verano ? Levels.Verano : (Otono ? Levels.Otono : Levels.Primavera)))); } }
+    public static Color TituloNivel { get { return Extra ? new Color(1f, 0.9f, 0.75f) : (Invierno ? new Color(0.85f, 0.97f, 1f) : (Otono || Verano ? new Color(1f, 0.88f, 0.62f) : new Color(1f, 0.95f, 0.75f))); } }
 
     public static Color ColorCabecera(int mundo)
     {
+        if (mundo == Levels.Extra) return new Color(0.48f, 0.31f, 0.68f);
         if (mundo == Levels.Invierno) return new Color(0.22f, 0.56f, 0.76f);
         if (mundo == Levels.Verano) return new Color(0.9f, 0.57f, 0.13f);
         if (mundo == Levels.Otono) return new Color(0.82f, 0.45f, 0.15f);
@@ -27,6 +28,7 @@ public static class Tema
 
     public static Color ColorMundo(int mundo)
     {
+        if (mundo == Levels.Extra) return new Color(0.42f, 0.23f, 0.61f);
         if (mundo == Levels.Invierno) return new Color(0.15f, 0.4f, 0.6f);
         if (mundo == Levels.Verano) return new Color(0.72f, 0.4f, 0.06f);
         if (mundo == Levels.Otono) return new Color(0.75f, 0.4f, 0.12f);
@@ -35,6 +37,7 @@ public static class Tema
 
     public static Color ColorCompletado(int mundo)
     {
+        if (mundo == Levels.Extra) return new Color(0.82f, 0.72f, 0.95f);
         if (mundo == Levels.Invierno) return new Color(0.67f, 0.88f, 0.98f);
         if (mundo == Levels.Verano) return new Color(1f, 0.85f, 0.48f);
         if (mundo == Levels.Otono) return new Color(0.98f, 0.75f, 0.5f);
@@ -43,6 +46,7 @@ public static class Tema
 
     public static Color ColorTransicion(int mundo)
     {
+        if (mundo == Levels.Extra) return new Color(0.3f, 0.21f, 0.48f);
         if (mundo == Levels.Invierno) return new Color(0.18f, 0.38f, 0.6f);
         if (mundo == Levels.Verano) return new Color(0.56f, 0.32f, 0.08f);
         if (mundo == Levels.Otono) return new Color(0.45f, 0.25f, 0.1f);

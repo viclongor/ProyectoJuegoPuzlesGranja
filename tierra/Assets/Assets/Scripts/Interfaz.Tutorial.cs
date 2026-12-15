@@ -3,7 +3,7 @@ using UnityEngine;
 // Ventana emergente "Cómo jugar" con un vídeo animado que se reproduce en bucle.
 // El vídeo se dibuja en tiempo real con los mismos gráficos del juego: no necesita ningún
 // archivo de vídeo y se ve igual en móvil y en ordenador.
-// Hay un guion por mundo: riego, tierra árida, piedras muro y cubos congelados.
+// Hay un guion por mundo: riego, tierra árida, piedras muro, cubos congelados y el desafío combinado.
 public partial class Interfaz
 {
     bool tutorial;
@@ -21,7 +21,7 @@ public partial class Interfaz
     class Guion
     {
         public string titulo;
-        public bool otono, verano, invierno;
+        public bool otono, verano, invierno, extra;
         public string[] mapa;                 // de arriba abajo: '.' tierra, 'A' árida, '#' roca, 'M' muro
         public Vector2Int[] cubos;            // dónde se echa cada cubo...
         public float[] tCubos;                // ...y cuándo
@@ -93,7 +93,7 @@ public partial class Interfaz
     // ------------------------------------------------------------------
     // Guiones
     // ------------------------------------------------------------------
-    static Guion guionPrimavera, guionOtono, guionVerano, guionInvierno;
+    static Guion guionPrimavera, guionOtono, guionVerano, guionInvierno, guionExtra;
 
     static Guion GuionPrimavera()
     {
@@ -227,12 +227,49 @@ public partial class Interfaz
         return g;
     }
 
+    static Guion GuionExtra()
+    {
+        if (guionExtra != null) return guionExtra;
+        var p1 = new Vector2Int(1, 0); var p2 = new Vector2Int(4, 1);
+        var g = new Guion
+        {
+            titulo = "Mundo 5: todas las mecánicas",
+            invierno = true,
+            extra = true,
+            mapa = new[] { ".......", "..M....", "..A...#" },
+            cubos = new[] { p1, p2 },
+            tCubos = new[] { 3f, 7.1f },
+            toqueMal = p1,
+            tToqueMal = 5.5f,
+            tSombra0 = 3.9f,
+            tSombra1 = 7.4f,
+            tCultivos = 8.3f,
+            tCartel = 10.1f,
+            duracion = 13.5f,
+            subtitulos = new[]
+            {
+                new Subtitulo(0f, 2f, "En Extra se combinan riego, tierra árida, muros y hielo"),
+                new Subtitulo(2f, 3.6f, "Echa el primer cubo: moja la tierra normal y se congela"),
+                new Subtitulo(3.6f, 5f, "La tierra árida necesita otro cubo; el muro corta el paso del agua"),
+                new Subtitulo(5f, 6.3f, "El hielo no se recoge ni se deshace: si te equivocas, reinicia"),
+                new Subtitulo(6.3f, 8.3f, "Coloca otro cubo desde el otro lado del muro y riega la árida"),
+                new Subtitulo(8.3f, 10.1f, "¡Toda la tierra mojada! La cosecha crece incluso con hielo"),
+                new Subtitulo(10.1f, 13.5f, "Planifica los cubos antes de colocarlos: ¡supera el desafío extra!"),
+            },
+            manoT = new[] { 0f, 2f, 2.8f, 4.5f, 5.25f, 6.2f, 6.9f, 7.8f, 8.6f, 13.5f },
+        };
+        Vector2 f = g.Fuera;
+        g.manoP = new[] { f, f, (Vector2)p1, (Vector2)p1, (Vector2)p1, (Vector2)p1, (Vector2)p2, (Vector2)p2, f, f };
+        guionExtra = g;
+        return g;
+    }
+
     // Medidas del vídeo en el fotograma actual
     float vTs, vBx, vBy;
 
     public void AbrirTutorial(int mundo)
     {
-        guion = mundo == Levels.Invierno ? GuionInvierno() : (mundo == Levels.Otono ? GuionOtono() : (mundo == Levels.Verano ? GuionVerano() : GuionPrimavera()));
+        guion = mundo == Levels.Extra ? GuionExtra() : (mundo == Levels.Invierno ? GuionInvierno() : (mundo == Levels.Otono ? GuionOtono() : (mundo == Levels.Verano ? GuionVerano() : GuionPrimavera())));
         tutorial = true;
         selector = false;
         tAbrirTutorial = Time.time;
@@ -258,7 +295,7 @@ public partial class Interfaz
         Matrix4x4 prev = GUI.matrix;
         GUIUtility.ScaleAroundPivot(new Vector2(s, s), r.center);
 
-        Color colCab = Tema.ColorCabecera(guion.invierno ? Levels.Invierno : (guion.verano ? Levels.Verano : (guion.otono ? Levels.Otono : Levels.Primavera)));
+        Color colCab = Tema.ColorCabecera(guion.extra ? Levels.Extra : (guion.invierno ? Levels.Invierno : (guion.verano ? Levels.Verano : (guion.otono ? Levels.Otono : Levels.Primavera))));
         CajaConSombra(r, Crema);
         Rect cab = new Rect(r.x, r.y, r.width, hCab);
         Caja(cab, colCab);
@@ -327,8 +364,9 @@ public partial class Interfaz
     void DibujarVideo(Guion g, float vw, float vh, float tv)
     {
         // fondo de césped
-        Tex(new Rect(0, 0, vw, vh), Texture2D.whiteTexture, g.invierno ? new Color(0.58f, 0.78f, 0.9f)
-            : (g.verano ? new Color(0.73f, 0.54f, 0.25f) : (g.otono ? new Color(0.6f, 0.42f, 0.2f) : new Color(0.36f, 0.58f, 0.28f))));
+        Tex(new Rect(0, 0, vw, vh), Texture2D.whiteTexture, g.extra ? new Color(0.52f, 0.48f, 0.72f)
+            : (g.invierno ? new Color(0.58f, 0.78f, 0.9f)
+            : (g.verano ? new Color(0.73f, 0.54f, 0.25f) : (g.otono ? new Color(0.6f, 0.42f, 0.2f) : new Color(0.36f, 0.58f, 0.28f)))));
 
         float hud = vh * 0.17f;
         vTs = Mathf.Min(vw / (g.W + 0.9f), (vh - hud) / (g.H + 0.9f));
@@ -381,7 +419,8 @@ public partial class Interfaz
                 float km = (tv - tm) / 0.4f;
                 if (km >= 0f && km < 1f)
                     Tex(Escalar(CeldaVideo(g, x, y), 0.6f + km * 0.7f), SpriteFactory.Circulo.texture, new Color(0.65f, 0.88f, 1f, 0.55f * (1f - km)));
-                if (sombra && tm > tv && !g.EsCubo(x, y))
+                bool bloqueada = !g.extra || (Mathf.Max(Mathf.Abs(x - g.cubos[0].x), Mathf.Abs(y - g.cubos[0].y)) <= ReglasRiego.Radio && !g.Alcanza(g.cubos[0], x, y));
+                if (sombra && tm > tv && !g.EsCubo(x, y) && bloqueada)
                 {
                     Rect c = CeldaVideo(g, x, y);
                     Tex(c, Texture2D.whiteTexture, new Color(0.6f, 0.1f, 0.05f, 0.2f + 0.25f * pulso));
@@ -587,12 +626,13 @@ public partial class Interfaz
         float e = tv - g.tCartel;
         if (e < 0f) return;
 
-        Color[] paleta = g.invierno
-            ? new[] { new Color(0.5f, 0.85f, 1f), new Color(0.3f, 0.65f, 0.9f), new Color(0.8f, 0.95f, 1f), Color.white }
+        Color[] paleta = g.extra
+            ? new[] { new Color(0.8f, 0.7f, 1f), new Color(0.6f, 0.86f, 1f), new Color(1f, 0.82f, 0.4f), Color.white }
+            : (g.invierno ? new[] { new Color(0.5f, 0.85f, 1f), new Color(0.3f, 0.65f, 0.9f), new Color(0.8f, 0.95f, 1f), Color.white }
             : (g.verano ? new[] { new Color(1f, 0.82f, 0.22f), new Color(1f, 0.65f, 0.2f), new Color(0.4f, 0.78f, 1f), Color.white }
             : (g.otono ? new[] { new Color(0.93f, 0.52f, 0.15f), new Color(0.82f, 0.26f, 0.14f), new Color(0.96f, 0.77f, 0.25f), Color.white }
             : new[] { new Color(1f, 0.82f, 0.25f), new Color(0.45f, 0.85f, 0.35f), new Color(0.4f, 0.75f, 1f),
-                      new Color(1f, 0.45f, 0.5f), Color.white, new Color(0.8f, 0.55f, 1f) }));
+                      new Color(1f, 0.45f, 0.5f), Color.white, new Color(0.8f, 0.55f, 1f) })));
         for (int i = 0; i < 40; i++)
         {
             float hx = Lienzo.Hash(i, 1, 77), hv = Lienzo.Hash(i, 2, 77), hd = Lienzo.Hash(i, 3, 77);

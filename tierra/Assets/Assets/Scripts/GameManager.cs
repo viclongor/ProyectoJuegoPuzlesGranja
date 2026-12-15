@@ -12,6 +12,7 @@ public enum ModoJuego { Normal, Supervivencia }
 //  - Mundo 2 (verano): la tierra árida necesita dos cubos distintos que lleguen a ella.
 //  - Mundo 3 (otoño): las piedras muro tampoco se mojan y cortan el agua en línea recta.
 //  - Mundo 4 (invierno): los cubos se congelan al colocarlos y no se pueden recoger ni deshacer.
+//  - Mundo 5 (extra): combina riego normal, tierra árida, muros y cubos congelados.
 //  - Objetivo: mojar todo el terreno fértil. Entonces los cultivos crecen solos y se gana.
 //
 // No hace falta configurar nada: el GameManager se crea solo al pulsar Play.
@@ -27,6 +28,7 @@ public class GameManager : MonoBehaviour
     public const string ClaveMax = "PuzleCultivos_Max";
     public const string ClaveHecho = "PuzleCultivos_Hecho_";
     const string ClaveOrdenMundos = "PuzleCultivos_OrdenMundos";
+    const int VersionCampana = 2;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
@@ -50,7 +52,7 @@ public class GameManager : MonoBehaviour
     public bool PuedeDeshacer { get { return !CubosCongelados && historial.Count > 0; } }
     public bool HayAguaColocada { get { return CubosRestantes < CubosTotales; } }
     public int MundoActual { get { return datos != null ? datos.mundo : Levels.Primavera; } }
-    public bool CubosCongelados { get { return MundoActual == Levels.Invierno; } }
+    public bool CubosCongelados { get { return Levels.Mundos[MundoActual].invierno; } }
     public ModoJuego Modo { get; private set; }
     public bool Bloqueado { get; set; }          // la supervivencia bloquea el tablero fuera de tiempo
     public LevelData DatosActuales { get { return datos; } }
@@ -159,6 +161,7 @@ public class GameManager : MonoBehaviour
         Tema.Otono = Levels.Mundos[datos.mundo].otono;
         Tema.Verano = Levels.Mundos[datos.mundo].verano;
         Tema.Invierno = Levels.Mundos[datos.mundo].invierno;
+        Tema.Extra = Levels.Mundos[datos.mundo].extra;
         if (cam != null) cam.backgroundColor = Tema.FondoCamara;
         alto = datos.filas.Length;
         ancho = 0;
@@ -438,7 +441,7 @@ public class GameManager : MonoBehaviour
 
         if (tipos[x, y] == TipoCasilla.Roca) { Error(x, y, "Las rocas no se pueden mojar"); return; }
         if (tipos[x, y] == TipoCasilla.Muro) { Error(x, y, "Las piedras muro no se mojan: cortan el agua"); return; }
-        if (coberturas[x, y] == Cobertura.Agua) { Quitar(x, y); return; }   // tocar un cubo puesto = recogerlo (salvo en invierno)
+        if (coberturas[x, y] == Cobertura.Agua) { Quitar(x, y); return; }   // tocar un cubo puesto = recogerlo (salvo con hielo)
         if (CubosRestantes <= 0)
         {
             Error(x, y, CubosCongelados ? "¡Sin cubos! El hielo no se mueve; reinicia para probar otra vez" : "¡Sin cubos! Toca uno puesto para moverlo");
@@ -575,27 +578,41 @@ public class GameManager : MonoBehaviour
         else CargarNivel(sig);
     }
 
-    // Conserva los niveles completados del antiguo orden (Primavera, Otoño, Verano),
-    // pero desbloquea los mundos en el nuevo orden y nunca hace saltar un mundo sin completar.
+    // Conserva las victorias de los guardados de 40 y 50 niveles. Los nuevos niveles se
+    // insertan al final de cada mundo: no se salta ninguno al desbloquear el siguiente.
     static void MigrarProgreso()
     {
-        if (PlayerPrefs.GetInt(ClaveOrdenMundos, 0) >= 1) return;
-        const int anteriores = 40;
+        int version = PlayerPrefs.GetInt(ClaveOrdenMundos, 0);
+        if (version >= VersionCampana) return;
+        int anteriores = version == 1 ? 50 : 40;
+        int maxAnterior = Mathf.Clamp(PlayerPrefs.GetInt(ClaveMax, 0), 0, anteriores - 1);
+        int actualAnterior = Mathf.Clamp(PlayerPrefs.GetInt(ClaveNivel, 0), 0, anteriores - 1);
         var hechos = new bool[Levels.Todos.Length];
         for (int i = 0; i < anteriores; i++)
-            hechos[Levels.IndiceDesdeOrdenAnterior(i)] = PlayerPrefs.GetInt(ClaveHecho + i, 0) == 1;
-        for (int i = 0; i < anteriores; i++)
         {
-            if (hechos[i]) PlayerPrefs.SetInt(ClaveHecho + i, 1);
-            else PlayerPrefs.DeleteKey(ClaveHecho + i);
+            int destino = version == 1 ? Levels.IndiceDesdeCampanaAnterior(i) : Levels.IndiceDesdeOrdenAnterior(i);
+            hechos[destino] = PlayerPrefs.GetInt(ClaveHecho + i, 0) == 1;
         }
-        int max = Mathf.Clamp(PlayerPrefs.GetInt(ClaveMax, 0), 0, Levels.PrimerNivel(Levels.Verano) - 1);
-        for (int i = 0; i < hechos.Length - 1 && hechos[i]; i++) max = Mathf.Max(max, i + 1);
-        int actual = Mathf.Clamp(PlayerPrefs.GetInt(ClaveNivel, 0), 0, anteriores - 1);
-        actual = Mathf.Min(Levels.IndiceDesdeOrdenAnterior(actual), max);
+        // Limpia primero los IDs antiguos para no dejar victorias en el mundo equivocado.
+        for (int i = 0; i < Levels.Todos.Length; i++) PlayerPrefs.DeleteKey(ClaveHecho + i);
+        for (int i = 0; i < hechos.Length; i++) if (hechos[i]) PlayerPrefs.SetInt(ClaveHecho + i, 1);
+
+        int max = 0;
+        for (int i = 0; i < hechos.Length - 1 && hechos[i]; i++) max = i + 1;
+        int maxMapeado = version == 1 ? Levels.IndiceDesdeCampanaAnterior(maxAnterior) : Levels.IndiceDesdeOrdenAnterior(maxAnterior);
+        if (maxAnterior < Levels.PrimerNivel(Levels.Verano) || maxMapeado <= max) max = Mathf.Max(max, maxMapeado);
+        int actual = version == 1 ? Levels.IndiceDesdeCampanaAnterior(actualAnterior) : Levels.IndiceDesdeOrdenAnterior(actualAnterior);
+        actual = Mathf.Min(actual, max);
         PlayerPrefs.SetInt(ClaveMax, max);
         PlayerPrefs.SetInt(ClaveNivel, actual);
-        PlayerPrefs.SetInt(ClaveOrdenMundos, 1);
+        PlayerPrefs.SetInt(ClaveOrdenMundos, VersionCampana);
+        PlayerPrefs.Save();
+    }
+
+    // Atajo de pruebas: desbloquea el acceso, pero no marca niveles como completados.
+    public void DesbloquearTodos()
+    {
+        PlayerPrefs.SetInt(ClaveMax, Levels.Todos.Length - 1);
         PlayerPrefs.Save();
     }
 

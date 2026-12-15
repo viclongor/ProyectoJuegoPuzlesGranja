@@ -18,6 +18,7 @@ public partial class Interfaz : MonoBehaviour
     float progresoMostrado;
     bool victoria; float tVictoria;
     bool selector; float tSelector;
+    int mundoSelector;
     bool bloquearBarras;
 
     const float DuracionMensaje = 2.2f;
@@ -25,6 +26,7 @@ public partial class Interfaz : MonoBehaviour
     static readonly Color Crema = new Color(0.98f, 0.94f, 0.84f);
     static readonly Color Amarillo = new Color(1f, 0.8f, 0.3f);
     static readonly Color MarronTexto = new Color(0.27f, 0.18f, 0.1f);
+    static readonly string[] AbreviaturasMundos = { "Pri", "Ver", "Oto", "Inv", "Ext" };
 
     public bool Modal
     {
@@ -43,6 +45,13 @@ public partial class Interfaz : MonoBehaviour
     public void PulsoCubos(bool error) { pulsoCubos = 1f; pulsoError = error; }
     public void MostrarVictoria() { victoria = true; tVictoria = Time.time; }
     public void OcultarVictoria() { victoria = false; }
+
+    void AbrirSelector()
+    {
+        mundoSelector = gm.MundoActual;
+        selector = true;
+        tSelector = Time.time;
+    }
 
     public void AlCargarPuzle()
     {
@@ -252,7 +261,16 @@ public partial class Interfaz : MonoBehaviour
     void Teclado(Event e)
     {
         if (e.type != EventType.KeyDown) return;
-        // mientras se escribe un nombre o un código, las teclas no son atajos
+        // La tecla a la izquierda del 1 funciona también desde el menú y el selector.
+        // El carácter cubre distribuciones que no informan de KeyCode.BackQuote.
+        if (e.keyCode == KeyCode.BackQuote || e.character == 'º' || e.character == 'ª')
+        {
+            gm.DesbloquearTodos();
+            Mostrar("Todos los " + Levels.Todos.Length + " niveles desbloqueados");
+            e.Use();
+            return;
+        }
+        // mientras se escribe un nombre o un código, las demás teclas no son atajos
         if (pantalla != Pantalla.Ninguna || GUIUtility.keyboardControl != 0) return;
         bool usado = true;
         switch (e.keyCode)
@@ -260,7 +278,7 @@ public partial class Interfaz : MonoBehaviour
             case KeyCode.H: AbrirTutorial(gm.MundoActual); break;
             case KeyCode.Z: if (!Modal) gm.Deshacer(); break;
             case KeyCode.R: gm.Reiniciar(); break;
-            case KeyCode.L: if (!EnSupervivencia && pantalla == Pantalla.Ninguna) { selector = !selector; tSelector = Time.time; } break;
+            case KeyCode.L: if (!EnSupervivencia) { if (selector) selector = false; else AbrirSelector(); } break;
             case KeyCode.Escape: selector = false; tutorial = false; break;
             case KeyCode.Return: case KeyCode.KeypadEnter: case KeyCode.N:
                 if (victoria) gm.SiguienteNivel(); else usado = false;
@@ -349,11 +367,7 @@ public partial class Interfaz : MonoBehaviour
         x += wb + gap;
         if (!EnSupervivencia)
         {
-            if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoNiveles, "Niveles", MarronTexto))
-            {
-                selector = true;
-                tSelector = Time.time;
-            }
+            if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoNiveles, "Niveles", MarronTexto)) AbrirSelector();
             x += wb + gap;
         }
         bool destacar = !EnSupervivencia && gm.NivelActual == 0 && !gm.HayAguaColocada;
@@ -375,7 +389,9 @@ public partial class Interfaz : MonoBehaviour
     {
         if (gm.Ganado || tutorial) return null;
         if (gm.CubosCongelados)
-            return gm.CubosRestantes > 0 ? "Invierno: los cubos se congelan y no se pueden recoger ni deshacer"
+            return gm.CubosRestantes > 0 ? (gm.MundoActual == Levels.Extra
+                    ? "Extra: tierra árida (2 cubos), muros y hielo permanente; planifica antes de colocar"
+                    : "Invierno: los cubos se congelan y no se pueden recoger ni deshacer")
                 : (EnSupervivencia ? "El hielo no se mueve: pulsa Reintentar para probar otra posición"
                     : "El hielo no se mueve: reinicia el nivel si necesitas probar otra posición");
         if (EnSupervivencia) return null;
@@ -474,8 +490,9 @@ public partial class Interfaz : MonoBehaviour
         else
         {
             linea1 = "Nivel " + Levels.NumeroEnMundo(n) + " superado";
-            linea2 = gm.MundoActual == Levels.Verano ? "¡Toda la tierra, incluso la árida, está mojada!"
-                : (gm.MundoActual == Levels.Invierno ? "¡Toda la tierra mojada, incluso con el hielo!" : "Toda la tierra fértil está mojada");
+            linea2 = gm.MundoActual == Levels.Extra ? "¡Todas las mecánicas superadas en un solo campo!"
+                : (gm.MundoActual == Levels.Verano ? "¡Toda la tierra, incluso la árida, está mojada!"
+                : (gm.MundoActual == Levels.Invierno ? "¡Toda la tierra mojada, incluso con el hielo!" : "Toda la tierra fértil está mojada"));
         }
         Texto(new Rect(r.x + u * 0.3f, r.y + u * 2.6f, r.width - u * 0.6f, u * 0.6f), linea1,
             u * 0.36f, MarronTexto, TextAnchor.MiddleCenter, true, false);
@@ -499,15 +516,12 @@ public partial class Interfaz : MonoBehaviour
         Velo(0.5f * Mathf.Clamp01(t * 4f));
 
         int numMundos = Levels.Mundos.Length;
-        int cols = sa.width > sa.height ? 10 : 5;
-        float celda = u * 1.25f, gap = u * 0.2f, hTitulo = u * 0.75f;
+        int cols = sa.width > sa.height && sa.width >= u * 12f ? 10 : 5;
+        float celda = u * 1.25f, gap = u * 0.18f;
         float w = cols * celda + (cols + 1) * gap;
-        float h = u * 1.3f + u * 1.2f + gap;
-        for (int m = 0; m < numMundos; m++)
-        {
-            int filas = (Levels.NivelesEnMundo(m) + cols - 1) / cols;
-            h += hTitulo + filas * (celda + gap);
-        }
+        int filasMax = 0;
+        for (int m = 0; m < numMundos; m++) filasMax = Mathf.Max(filasMax, (Levels.NivelesEnMundo(m) + cols - 1) / cols);
+        float h = u * 4.0f + filasMax * (celda + gap);
         Rect r = new Rect(sa.center.x - w / 2f, sa.center.y - h / 2f, w, h);
         float ajuste = Mathf.Min(1f, (sa.width - u * 0.4f) / w, (sa.height - u * 0.4f) / h);
         float s = Mathf.Max(0.01f, Ease.OutBack(t * 3f) * ajuste);
@@ -519,43 +533,55 @@ public partial class Interfaz : MonoBehaviour
         Caja(cabecera, Tema.Cabecera);
         Texto(cabecera, "Niveles", u * 0.5f, Color.white);
 
-        float y = r.y + u * 1.3f;
+        mundoSelector = Mathf.Clamp(mundoSelector, 0, numMundos - 1);
+        float tabGap = u * 0.1f, tabY = r.y + u * 1.23f, tabH = u * 0.65f;
+        float tabW = (w - 2f * gap - (numMundos - 1) * tabGap) / numMundos;
         for (int m = 0; m < numMundos; m++)
         {
-            var datosMundo = Levels.Mundos[m];
-            int primero = Levels.PrimerNivel(m);
-            bool mundoLibre = gm.NivelDesbloqueado(primero);
-            Color colorMundo = Tema.ColorMundo(m);
-            Texto(new Rect(r.x + gap, y, w - 2f * gap, hTitulo),
-                "Mundo " + (m + 1) + " · " + datosMundo.nombre + (mundoLibre ? "" : "  (bloqueado)"),
-                u * 0.36f, colorMundo, TextAnchor.MiddleLeft, true, false);
-            y += hTitulo;
-
-            int cuantos = Levels.NivelesEnMundo(m);
-            for (int k = 0; k < cuantos; k++)
-            {
-                int i = primero + k;
-                int c = k % cols, f = k / cols;
-                Rect rc = new Rect(r.x + gap + c * (celda + gap), y + f * (celda + gap), celda, celda);
-                bool libre = gm.NivelDesbloqueado(i);
-                bool hecho = gm.NivelCompletado(i);
-                bool actual = i == gm.NivelActual;
-                Color fondo = actual ? Amarillo
-                    : (hecho ? Tema.ColorCompletado(m) : Crema);
-                if (Boton(rc, fondo, libre ? null : SpriteFactory.IcoCandado, null, MarronTexto, libre))
-                {
-                    gm.CargarNivel(i);
-                    selector = false;
-                }
-                if (libre) Texto(rc, (k + 1).ToString(), u * 0.5f, MarronTexto, TextAnchor.MiddleCenter, true, false);
-                if (hecho)
-                    Icono(new Rect(rc.xMax - celda * 0.4f, rc.y + celda * 0.05f, celda * 0.34f, celda * 0.34f),
-                        SpriteFactory.IcoCheck, new Color(0.2f, 0.5f, 0.15f));
-            }
-            y += ((cuantos + cols - 1) / cols) * (celda + gap);
+            Rect tab = new Rect(r.x + gap + m * (tabW + tabGap), tabY, tabW, tabH);
+            bool libre = gm.NivelDesbloqueado(Levels.PrimerNivel(m));
+            Color color = m == mundoSelector ? Amarillo : (libre ? Tema.ColorCompletado(m) : new Color(0.83f, 0.8f, 0.73f));
+            if (Boton(tab, color, null, null, MarronTexto)) mundoSelector = m;
+            string etiqueta = (m + 1) + ". " + (tabW >= u * 2f ? Levels.Mundos[m].nombre : AbreviaturasMundos[m]);
+            Texto(tab, etiqueta, u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+            if (!libre)
+                Icono(new Rect(tab.x + u * 0.04f, tab.y + u * 0.04f, u * 0.14f, u * 0.14f), SpriteFactory.IcoCandado, MarronTexto);
         }
 
-        Rect rCerrar = new Rect(r.center.x - u * 1.6f, r.yMax - u * 1.05f, u * 3.2f, u * 0.82f);
+        var datosMundo = Levels.Mundos[mundoSelector];
+        int primero = Levels.PrimerNivel(mundoSelector);
+        bool mundoLibre = gm.NivelDesbloqueado(primero);
+        float y = tabY + tabH + u * 0.13f;
+        Texto(new Rect(r.x + gap, y, w - 2f * gap, u * 0.45f),
+            "Mundo " + (mundoSelector + 1) + " · " + datosMundo.nombre + (mundoLibre ? "" : "  (bloqueado)"),
+            u * 0.34f, Tema.ColorMundo(mundoSelector), TextAnchor.MiddleLeft, true, false);
+        y += u * 0.45f;
+        Texto(new Rect(r.x + gap, y, w - 2f * gap, u * 0.48f), datosMundo.descripcion,
+            u * 0.24f, MarronTexto, TextAnchor.MiddleLeft, false, false);
+        y += u * 0.55f;
+
+        int cuantos = Levels.NivelesEnMundo(mundoSelector);
+        for (int k = 0; k < cuantos; k++)
+        {
+            int i = primero + k;
+            int c = k % cols, f = k / cols;
+            Rect rc = new Rect(r.x + gap + c * (celda + gap), y + f * (celda + gap), celda, celda);
+            bool libre = gm.NivelDesbloqueado(i);
+            bool hecho = gm.NivelCompletado(i);
+            bool actual = i == gm.NivelActual;
+            Color fondo = actual ? Amarillo : (hecho ? Tema.ColorCompletado(mundoSelector) : Crema);
+            if (Boton(rc, fondo, libre ? null : SpriteFactory.IcoCandado, null, MarronTexto, libre))
+            {
+                gm.CargarNivel(i);
+                selector = false;
+            }
+            if (libre) Texto(rc, (k + 1).ToString(), u * 0.5f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+            if (hecho)
+                Icono(new Rect(rc.xMax - celda * 0.4f, rc.y + celda * 0.05f, celda * 0.34f, celda * 0.34f),
+                    SpriteFactory.IcoCheck, new Color(0.2f, 0.5f, 0.15f));
+        }
+
+        Rect rCerrar = new Rect(r.center.x - u * 1.6f, r.yMax - u * 0.94f, u * 3.2f, u * 0.72f);
         if (Boton(rCerrar, Crema, null, null, MarronTexto)) selector = false;
         Texto(rCerrar, "Cerrar", u * 0.32f, MarronTexto, TextAnchor.MiddleCenter, true, false);
 
@@ -607,9 +633,10 @@ public partial class Interfaz : MonoBehaviour
             float tam = u * (0.35f + hv * 0.35f);
             float y = Mathf.Repeat(hd * Screen.height + t * Screen.height * (0.25f + hv * 0.2f), Screen.height + tam) - tam;
             float x = hx * Screen.width + Mathf.Sin(t * 2f + i) * u * 0.5f;
-            Color c = datos.invierno ? (i % 2 == 0 ? new Color(0.8f, 0.94f, 1f) : Color.white)
+            Color c = datos.extra ? (i % 3 == 0 ? new Color(1f, 0.82f, 0.4f) : (i % 3 == 1 ? new Color(0.8f, 0.7f, 1f) : Color.white))
+                : (datos.invierno ? (i % 2 == 0 ? new Color(0.8f, 0.94f, 1f) : Color.white)
                 : (datos.verano ? (i % 2 == 0 ? new Color(1f, 0.82f, 0.3f) : new Color(1f, 0.63f, 0.22f))
-                : (datos.otono ? Tema.ColorHojaCayendo(i) : new Color(0.45f, 0.75f, 0.3f)));
+                : (datos.otono ? Tema.ColorHojaCayendo(i) : new Color(0.45f, 0.75f, 0.3f))));
             GUI.color = new Color(c.r, c.g, c.b, a);
             Texture adorno = datos.invierno ? SpriteFactory.Copo.texture : (datos.verano ? SpriteFactory.Chispa.texture : SpriteFactory.Hoja.texture);
             GUI.DrawTexture(new Rect(x, y, tam, tam * (0.4f + 0.6f * Mathf.Abs(Mathf.Sin(t * 3f + i)))), adorno);

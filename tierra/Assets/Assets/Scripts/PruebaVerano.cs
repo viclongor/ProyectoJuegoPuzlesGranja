@@ -35,13 +35,23 @@ sealed class PruebaVerano : MonoBehaviour
                 "no se encuentran las acciones o la entrada del tablero");
             Reglas();
             OrdenYMigracion();
+            AtajoDesbloqueo();
+            CampanaPrimavera();
+            yield return null;
             VeranoIntegracion();
             CampanaVerano();
-            Debug.Log("VERANO_TEST_OK 10");
+            Debug.Log("VERANO_TEST_OK 20");
+            yield return null;
+            CampanaOtono();
+            yield return null;
             InviernoIntegracion();
             CampanaInvierno();
+            yield return null;
+            ExtraIntegracion();
+            CampanaExtra();
+            yield return null;
             Supervivencia();
-            Debug.Log("MUNDOS_TEST_OK 50");
+            Debug.Log("MUNDOS_TEST_OK 90");
         }
         catch (Exception e)
         {
@@ -108,41 +118,70 @@ sealed class PruebaVerano : MonoBehaviour
 
     void OrdenYMigracion()
     {
-        Comprobar(Levels.Mundos.Length == 4 && Levels.Mundos[Levels.Primavera].nombre == "Primavera" &&
+        Comprobar(Levels.Mundos.Length == 5 && Levels.Mundos[Levels.Primavera].nombre == "Primavera" &&
             Levels.Mundos[Levels.Verano].nombre == "Verano" && Levels.Mundos[Levels.Verano].verano &&
             Levels.Mundos[Levels.Otono].nombre == "Otoño" && Levels.Mundos[Levels.Otono].otono &&
-            Levels.Mundos[Levels.Invierno].nombre == "Invierno" && Levels.Mundos[Levels.Invierno].invierno, "orden de los cuatro mundos");
-        Comprobar(Levels.Todos.Length == 50 && Levels.NivelesEnMundo(Levels.Primavera) == 20 && Levels.NivelesEnMundo(Levels.Verano) == 10 &&
-            Levels.NivelesEnMundo(Levels.Otono) == 10 && Levels.NivelesEnMundo(Levels.Invierno) == 10, "niveles de los cuatro mundos");
-        Comprobar(Levels.PrimerNivel(Levels.Verano) == 20 && Levels.PrimerNivel(Levels.Otono) == 30 && Levels.PrimerNivel(Levels.Invierno) == 40 &&
-            Levels.EsUltimoDeMundo(19) && Levels.EsUltimoDeMundo(29) && Levels.EsUltimoDeMundo(39) && Levels.EsUltimoDeMundo(49), "progresión entre mundos");
-        Comprobar(Levels.NumeroEnMundo(20) == 1 && Levels.NumeroEnMundo(29) == 10 && Levels.NumeroEnMundo(40) == 1 && Levels.NumeroEnMundo(49) == 10, "numeración dentro de cada mundo");
-        Comprobar(Levels.IndiceDesdeOrdenAnterior(0) == 0 && Levels.IndiceDesdeOrdenAnterior(19) == 19 && Levels.IndiceDesdeOrdenAnterior(20) == 30 &&
-            Levels.IndiceDesdeOrdenAnterior(29) == 39 && Levels.IndiceDesdeOrdenAnterior(30) == 20 && Levels.IndiceDesdeOrdenAnterior(39) == 29 &&
-            Levels.IndiceDesdeOrdenAnterior(40) == 40, "mapeo del progreso anterior");
+            Levels.Mundos[Levels.Invierno].nombre == "Invierno" && Levels.Mundos[Levels.Invierno].invierno &&
+            Levels.Mundos[Levels.Extra].nombre == "Extra" && Levels.Mundos[Levels.Extra].extra && Levels.Mundos[Levels.Extra].invierno, "orden y mecánicas de los cinco mundos");
+        Comprobar(Levels.Todos.Length == 90 && Levels.NivelesEnMundo(Levels.Primavera) == 20 && Levels.NivelesEnMundo(Levels.Verano) == 20 &&
+            Levels.NivelesEnMundo(Levels.Otono) == 20 && Levels.NivelesEnMundo(Levels.Invierno) == 20 && Levels.NivelesEnMundo(Levels.Extra) == 10, "niveles de los cinco mundos");
+        Comprobar(Levels.PrimerNivel(Levels.Verano) == 20 && Levels.PrimerNivel(Levels.Otono) == 40 && Levels.PrimerNivel(Levels.Invierno) == 60 && Levels.PrimerNivel(Levels.Extra) == 80 &&
+            Levels.EsUltimoDeMundo(19) && Levels.EsUltimoDeMundo(39) && Levels.EsUltimoDeMundo(59) && Levels.EsUltimoDeMundo(79) && Levels.EsUltimoDeMundo(89) && !Levels.EsUltimoDeMundo(29), "progresión entre mundos");
+        Comprobar(Levels.NumeroEnMundo(20) == 1 && Levels.NumeroEnMundo(39) == 20 && Levels.NumeroEnMundo(40) == 1 && Levels.NumeroEnMundo(59) == 20 &&
+            Levels.NumeroEnMundo(60) == 1 && Levels.NumeroEnMundo(79) == 20 && Levels.NumeroEnMundo(80) == 1 && Levels.NumeroEnMundo(89) == 10, "numeración dentro de cada mundo");
+        Comprobar(Levels.IndiceDesdeOrdenAnterior(0) == 0 && Levels.IndiceDesdeOrdenAnterior(19) == 19 && Levels.IndiceDesdeOrdenAnterior(20) == 40 &&
+            Levels.IndiceDesdeOrdenAnterior(29) == 49 && Levels.IndiceDesdeOrdenAnterior(30) == 20 && Levels.IndiceDesdeOrdenAnterior(39) == 29, "mapeo del guardado de 40 niveles");
+        Comprobar(Levels.IndiceDesdeCampanaAnterior(29) == 29 && Levels.IndiceDesdeCampanaAnterior(30) == 40 && Levels.IndiceDesdeCampanaAnterior(39) == 49 &&
+            Levels.IndiceDesdeCampanaAnterior(40) == 60 && Levels.IndiceDesdeCampanaAnterior(49) == 69, "mapeo del guardado de 50 niveles");
+        Comprobar(!gm.NivelDesbloqueado(-1) && !gm.NivelDesbloqueado(90), "índices fuera de campaña");
         foreach (var d in Levels.Todos)
             if (d.mundo == Levels.Otono) Comprobar(Tiene(d.filas, 'M'), "otoño conserva los muros: " + d.nombre);
 
         const string orden = "PuzleCultivos_OrdenMundos";
-        int[] hechos = new int[50];
+        int[] hechos = new int[Levels.Todos.Length];
         for (int i = 0; i < hechos.Length; i++) hechos[i] = PlayerPrefs.HasKey(GameManager.ClaveHecho + i) ? PlayerPrefs.GetInt(GameManager.ClaveHecho + i, 0) : -1;
         int anteriorMax = PlayerPrefs.GetInt(GameManager.ClaveMax, 0), anteriorNivel = PlayerPrefs.GetInt(GameManager.ClaveNivel, 0);
         bool teniaMax = PlayerPrefs.HasKey(GameManager.ClaveMax), teniaNivel = PlayerPrefs.HasKey(GameManager.ClaveNivel);
         int anteriorOrden = PlayerPrefs.GetInt(orden, 0); bool teniaOrden = PlayerPrefs.HasKey(orden);
+        var migrar = typeof(GameManager).GetMethod("MigrarProgreso", BindingFlags.Static | BindingFlags.NonPublic);
+        Action limpiar = () => { for (int i = 0; i < hechos.Length; i++) PlayerPrefs.DeleteKey(GameManager.ClaveHecho + i); };
         try
         {
-            for (int i = 0; i < hechos.Length; i++) PlayerPrefs.DeleteKey(GameManager.ClaveHecho + i);
+            limpiar();
             for (int i = 0; i < 20; i++) PlayerPrefs.SetInt(GameManager.ClaveHecho + i, 1);
             for (int i = 20; i <= 22; i++) PlayerPrefs.SetInt(GameManager.ClaveHecho + i, 1); // otoño antiguo
             PlayerPrefs.SetInt(GameManager.ClaveHecho + 30, 1); // primer verano antiguo
             PlayerPrefs.SetInt(GameManager.ClaveMax, 31);
             PlayerPrefs.SetInt(GameManager.ClaveNivel, 21);
             PlayerPrefs.DeleteKey(orden);
-            typeof(GameManager).GetMethod("MigrarProgreso", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
-            Comprobar(gm.NivelCompletado(20) && gm.NivelCompletado(30) && gm.NivelCompletado(31) && gm.NivelCompletado(32), "se conservan los niveles completados por mundo");
-            Comprobar(PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 21 && PlayerPrefs.GetInt(GameManager.ClaveNivel, 0) == 21, "el nuevo orden no salta verano al cargar el guardado");
-            Comprobar(gm.NivelDesbloqueado(20) && gm.NivelDesbloqueado(21) && !gm.NivelDesbloqueado(22) && !gm.NivelDesbloqueado(30), "otoño no se desbloquea antes de completar verano");
-            Comprobar(PlayerPrefs.GetInt(orden, 0) == 1, "la migración se marca como hecha");
+            migrar.Invoke(null, null);
+            Comprobar(gm.NivelCompletado(20) && gm.NivelCompletado(40) && gm.NivelCompletado(41) && gm.NivelCompletado(42) && !gm.NivelCompletado(30), "se conservan los niveles de 40 por mundo sin dejar IDs fantasma");
+            Comprobar(PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 21 && PlayerPrefs.GetInt(GameManager.ClaveNivel, 0) == 21, "el orden antiguo no salta verano al cargar el guardado");
+            Comprobar(gm.NivelDesbloqueado(20) && gm.NivelDesbloqueado(21) && !gm.NivelDesbloqueado(22) && !gm.NivelDesbloqueado(40), "otoño no se desbloquea antes de completar verano");
+            Comprobar(PlayerPrefs.GetInt(orden, 0) == 2, "la migración de 40 se marca como hecha");
+
+            limpiar();
+            for (int i = 0; i < 50; i++) PlayerPrefs.SetInt(GameManager.ClaveHecho + i, 1);
+            PlayerPrefs.SetInt(GameManager.ClaveMax, 49);
+            PlayerPrefs.SetInt(GameManager.ClaveNivel, 45);
+            PlayerPrefs.SetInt(orden, 1);
+            migrar.Invoke(null, null);
+            for (int i = 0; i < 30; i++) Comprobar(gm.NivelCompletado(i), "se conserva primavera/verano de 50: " + i);
+            for (int i = 40; i < 50; i++) Comprobar(gm.NivelCompletado(i), "se conserva otoño de 50: " + i);
+            for (int i = 60; i < 70; i++) Comprobar(gm.NivelCompletado(i), "se conserva invierno de 50: " + i);
+            for (int i = 30; i < 40; i++) Comprobar(!gm.NivelCompletado(i), "los nuevos de verano no aparecen completados: " + i);
+            for (int i = 50; i < 60; i++) Comprobar(!gm.NivelCompletado(i), "los nuevos de otoño no aparecen completados: " + i);
+            Comprobar(PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 30 && PlayerPrefs.GetInt(GameManager.ClaveNivel, 0) == 30, "se empieza por los nuevos niveles antes de avanzar al siguiente mundo");
+            Comprobar(gm.NivelDesbloqueado(30) && !gm.NivelDesbloqueado(40) && !gm.NivelDesbloqueado(60) && !gm.NivelDesbloqueado(80), "los mundos nuevos no se saltan en el guardado de 50");
+            Comprobar(PlayerPrefs.GetInt(orden, 0) == 2, "la migración de 50 se marca como hecha");
+
+            limpiar();
+            for (int i = 0; i < 23; i++) PlayerPrefs.SetInt(GameManager.ClaveHecho + i, 1);
+            PlayerPrefs.SetInt(GameManager.ClaveMax, 23);
+            PlayerPrefs.SetInt(GameManager.ClaveNivel, 22);
+            PlayerPrefs.SetInt(orden, 1);
+            migrar.Invoke(null, null);
+            Comprobar(PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 23 && PlayerPrefs.GetInt(GameManager.ClaveNivel, 0) == 22 && !gm.NivelDesbloqueado(24), "se conserva un guardado parcial de 50");
         }
         finally
         {
@@ -155,6 +194,61 @@ sealed class PruebaVerano : MonoBehaviour
             if (teniaNivel) PlayerPrefs.SetInt(GameManager.ClaveNivel, anteriorNivel); else PlayerPrefs.DeleteKey(GameManager.ClaveNivel);
             if (teniaOrden) PlayerPrefs.SetInt(orden, anteriorOrden); else PlayerPrefs.DeleteKey(orden);
             PlayerPrefs.Save();
+        }
+    }
+
+    void AtajoDesbloqueo()
+    {
+        var ui = gm.GetComponent<Interfaz>();
+        var teclado = typeof(Interfaz).GetMethod("Teclado", BindingFlags.Instance | BindingFlags.NonPublic);
+        var selector = typeof(Interfaz).GetField("selector", BindingFlags.Instance | BindingFlags.NonPublic);
+        var mundoSelector = typeof(Interfaz).GetField("mundoSelector", BindingFlags.Instance | BindingFlags.NonPublic);
+        var abrirSelector = typeof(Interfaz).GetMethod("AbrirSelector", BindingFlags.Instance | BindingFlags.NonPublic);
+        Comprobar(ui != null && teclado != null && selector != null && mundoSelector != null && abrirSelector != null, "selector y atajo disponibles");
+        int max = PlayerPrefs.GetInt(GameManager.ClaveMax, 0);
+        bool teniaMax = PlayerPrefs.HasKey(GameManager.ClaveMax);
+        int[] hechos = new int[Levels.Todos.Length];
+        for (int i = 0; i < hechos.Length; i++) hechos[i] = PlayerPrefs.HasKey(GameManager.ClaveHecho + i) ? PlayerPrefs.GetInt(GameManager.ClaveHecho + i, 0) : -1;
+        int control = GUIUtility.keyboardControl;
+        try
+        {
+            for (int i = 0; i < hechos.Length; i++) PlayerPrefs.DeleteKey(GameManager.ClaveHecho + i);
+            PlayerPrefs.SetInt(GameManager.ClaveMax, 0);
+            GUIUtility.keyboardControl = 0;
+            ui.AbrirMenu();
+            Comprobar(!gm.NivelDesbloqueado(89), "el extra empieza bloqueado");
+            teclado.Invoke(ui, new object[] { new Event { type = EventType.KeyDown, keyCode = KeyCode.BackQuote, character = 'º' } });
+            for (int i = 0; i < Levels.Todos.Length; i++) Comprobar(gm.NivelDesbloqueado(i) && !gm.NivelCompletado(i), "el atajo desbloquea sin completar: " + i);
+            Comprobar(PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 89, "el atajo guarda el desbloqueo completo");
+            typeof(GameManager).GetMethod("MigrarProgreso", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+            Comprobar(PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 89, "la migración no revierte el desbloqueo");
+
+            PlayerPrefs.SetInt(GameManager.ClaveMax, 0);
+            ui.CerrarMenus();
+            abrirSelector.Invoke(ui, null);
+            Comprobar((bool)selector.GetValue(ui) && (int)mundoSelector.GetValue(ui) == gm.MundoActual, "el selector abre en el mundo actual");
+            teclado.Invoke(ui, new object[] { new Event { type = EventType.KeyDown, keyCode = KeyCode.None, character = 'º' } });
+            Comprobar(gm.NivelDesbloqueado(89), "el carácter º funciona en el selector aunque KeyCode sea None");
+            PlayerPrefs.SetInt(GameManager.ClaveMax, 0);
+            GUIUtility.keyboardControl = 7;
+            teclado.Invoke(ui, new object[] { new Event { type = EventType.KeyDown, keyCode = KeyCode.None, character = 'ª' } });
+            Comprobar(gm.NivelDesbloqueado(89), "la tecla con Shift también desbloquea incluso con foco de texto");
+            GUIUtility.keyboardControl = 0;
+            PlayerPrefs.SetInt(GameManager.ClaveMax, 0);
+            teclado.Invoke(ui, new object[] { new Event { type = EventType.KeyDown, keyCode = KeyCode.Alpha1, character = '1' } });
+            Comprobar(!gm.NivelDesbloqueado(89), "el 1 no activa el atajo");
+        }
+        finally
+        {
+            for (int i = 0; i < hechos.Length; i++)
+            {
+                if (hechos[i] < 0) PlayerPrefs.DeleteKey(GameManager.ClaveHecho + i);
+                else PlayerPrefs.SetInt(GameManager.ClaveHecho + i, hechos[i]);
+            }
+            if (teniaMax) PlayerPrefs.SetInt(GameManager.ClaveMax, max); else PlayerPrefs.DeleteKey(GameManager.ClaveMax);
+            PlayerPrefs.Save();
+            GUIUtility.keyboardControl = control;
+            ui.AbrirMenu();
         }
     }
 
@@ -200,6 +294,16 @@ sealed class PruebaVerano : MonoBehaviour
             new[] { V(1, 1), V(7, 1), V(2, 2), V(4, 3), V(2, 4), V(6, 4) },
             new[] { V(1, 1), V(11, 1), V(5, 2), V(7, 2), V(2, 4), V(10, 4) },
             new[] { V(3, 1), V(8, 1), V(10, 2), V(2, 3), V(6, 3), V(3, 5), V(8, 5), V(10, 5) },
+            new[] { V(2, 1), V(7, 1), V(10, 1), V(10, 2), V(2, 4), V(7, 4), V(10, 4), V(10, 5) },
+            new[] { V(2, 0), V(7, 1), V(0, 2), V(11, 2), V(8, 3), V(2, 5), V(5, 5), V(10, 5) },
+            new[] { V(2, 1), V(7, 2), V(9, 2), V(3, 3), V(12, 3), V(1, 5), V(4, 5), V(7, 5), V(11, 5) },
+            new[] { V(6, 1), V(11, 1), V(1, 2), V(9, 3), V(4, 5), V(2, 6), V(6, 6), V(10, 6), V(11, 6) },
+            new[] { V(12, 1), V(2, 2), V(6, 2), V(7, 2), V(3, 5), V(6, 6), V(12, 6), V(2, 7), V(8, 7), V(14, 7) },
+            new[] { V(2, 1), V(9, 1), V(2, 2), V(7, 2), V(12, 2), V(11, 6), V(2, 7), V(5, 7), V(8, 7), V(12, 7) },
+            new[] { V(11, 0), V(7, 1), V(2, 2), V(7, 2), V(2, 3), V(12, 3), V(7, 6), V(2, 7), V(3, 7), V(7, 7), V(12, 7) },
+            new[] { V(2, 2), V(3, 2), V(8, 2), V(9, 2), V(13, 2), V(3, 5), V(2, 7), V(6, 7), V(8, 7), V(11, 7), V(13, 7) },
+            new[] { V(3, 1), V(2, 2), V(8, 2), V(12, 2), V(14, 2), V(3, 4), V(8, 7), V(12, 7), V(2, 8), V(3, 8), V(7, 8), V(13, 8) },
+            new[] { V(7, 1), V(2, 2), V(12, 2), V(2, 3), V(7, 3), V(13, 3), V(8, 4), V(13, 7), V(2, 8), V(3, 8), V(7, 8), V(12, 8) },
         };
         for (int i = 0; i < soluciones.Length; i++)
         {
@@ -248,6 +352,16 @@ sealed class PruebaVerano : MonoBehaviour
             new[] { V(2, 1), V(5, 2), V(10, 2), V(5, 4), V(10, 4), V(2, 5) },
             new[] { V(2, 1), V(6, 2), V(10, 2), V(2, 4), V(5, 5), V(9, 5), V(11, 5) },
             new[] { V(1, 1), V(12, 1), V(4, 2), V(8, 2), V(2, 4), V(3, 5), V(12, 5), V(7, 6) },
+            new[] { V(13, 1), V(2, 2), V(5, 2), V(8, 2), V(5, 5), V(2, 6), V(8, 6), V(12, 6) },
+            new[] { V(2, 2), V(6, 2), V(9, 2), V(13, 2), V(2, 6), V(5, 6), V(8, 6), V(13, 6) },
+            new[] { V(1, 1), V(7, 2), V(10, 2), V(14, 2), V(2, 5), V(6, 7), V(8, 7), V(13, 7), V(1, 8) },
+            new[] { V(2, 2), V(6, 2), V(9, 2), V(14, 2), V(14, 4), V(2, 7), V(7, 7), V(8, 7), V(13, 7) },
+            new[] { V(12, 1), V(2, 2), V(7, 2), V(3, 3), V(13, 3), V(7, 4), V(9, 6), V(2, 8), V(13, 8), V(7, 9) },
+            new[] { V(14, 1), V(2, 2), V(9, 2), V(7, 3), V(2, 4), V(11, 4), V(15, 5), V(2, 8), V(7, 8), V(12, 9) },
+            new[] { V(1, 2), V(6, 2), V(9, 2), V(13, 2), V(8, 3), V(2, 5), V(13, 5), V(1, 6), V(3, 8), V(8, 8), V(13, 8) },
+            new[] { V(2, 2), V(7, 2), V(9, 2), V(14, 2), V(8, 4), V(14, 4), V(2, 5), V(2, 8), V(7, 8), V(9, 8), V(14, 8) },
+            new[] { V(2, 1), V(6, 2), V(8, 2), V(14, 2), V(4, 4), V(8, 4), V(13, 4), V(2, 5), V(2, 8), V(6, 8), V(8, 8), V(13, 8) },
+            new[] { V(2, 2), V(4, 2), V(9, 2), V(14, 2), V(7, 4), V(3, 6), V(14, 6), V(9, 7), V(1, 9), V(6, 9), V(9, 9), V(14, 9) },
         };
         for (int i = 0; i < soluciones.Length; i++)
         {
@@ -255,6 +369,108 @@ sealed class PruebaVerano : MonoBehaviour
             Comprobar(!Tiene(d.filas, 'A') && !Tiene(d.filas, 'M'), "invierno sin tierra árida ni muros: " + d.nombre);
             Resolver(d, soluciones[i]);
             Comprobar(gm.CubosCongelados && !gm.PuedeDeshacer, "hielo permanente en " + d.nombre);
+        }
+    }
+
+    void ExtraIntegracion()
+    {
+        var d = new LevelData { mundo = Levels.Extra, cubos = 2, filas = new[] { ".......", "..M....", "..A...#" } };
+        gm.CargarPuzle(d);
+        Comprobar(gm.CubosCongelados && Tema.Extra && Tema.Invierno && !gm.PuedeDeshacer, "el extra activa el hielo y su tema");
+        Accion(1, 0);
+        Comprobar(!gm.Ganado && gm.CubosRestantes == 1 && gm.Mojadas == 7 && gm.CubosQueRiegan(2, 0) == 1 && gm.CubosQueRiegan(3, 2) == 0,
+            "el extra combina tierra normal, árida y muro bloqueante");
+        Quitar(1, 0); Accion(1, 0); Pulsar(1, 0, 0); Pulsar(1, 0, 1); Pulsar(1, 0, 0, true); gm.Deshacer();
+        Comprobar(gm.CubosRestantes == 1 && gm.Mojadas == 7 && gm.CubosQueRiegan(2, 0) == 1 && !gm.PuedeDeshacer, "el extra tampoco permite recoger ni deshacer el hielo");
+        gm.Reiniciar();
+        Comprobar(gm.CubosRestantes == 2 && gm.Mojadas == 0 && gm.CubosQueRiegan(2, 0) == 0, "reiniciar limpia el hielo en extra");
+        Accion(1, 0); Accion(4, 1);
+        Comprobar(gm.Ganado && gm.Mojadas == 19 && gm.TotalFertil == 19 && gm.CubosQueRiegan(2, 0) == 2 && gm.CubosQueRiegan(3, 2) == 1,
+            "dos cubos distintos rodean el muro y mojan la tierra árida en extra");
+        gm.CargarNivel(Levels.PrimerNivel(Levels.Extra), true);
+        Accion(2, Levels.Todos[80].filas.Length - 2);
+        gm.Reiniciar();
+        Comprobar(gm.Modo == ModoJuego.Normal && gm.MundoActual == Levels.Extra && gm.CubosRestantes == Levels.Todos[80].cubos && gm.Mojadas == 0,
+            "reiniciar también funciona en un nivel normal del extra");
+    }
+
+    void CampanaPrimavera()
+    {
+        Vector2Int[][] soluciones =
+        {
+            new[] { V(4, 2), V(2, 3) },
+            new[] { V(1, 2), V(5, 2), V(3, 3) },
+            new[] { V(0, 2), V(5, 2), V(3, 3) },
+            new[] { V(7, 0), V(1, 2), V(1, 4), V(6, 4) },
+            new[] { V(2, 1), V(7, 1), V(2, 5), V(7, 6) },
+            new[] { V(7, 1), V(2, 2), V(2, 6), V(7, 6) },
+            new[] { V(7, 0), V(2, 2), V(2, 5), V(7, 5) },
+            new[] { V(3, 1), V(7, 1), V(9, 4), V(2, 5), V(7, 6) },
+            new[] { V(2, 2), V(9, 2), V(7, 4), V(2, 6), V(9, 6) },
+            new[] { V(2, 2), V(6, 2), V(11, 2), V(2, 7), V(7, 7), V(10, 7) },
+            new[] { V(2, 2), V(7, 2), V(12, 2), V(1, 7), V(6, 7), V(10, 7) },
+            new[] { V(2, 2), V(8, 2), V(13, 2), V(6, 4), V(2, 7), V(11, 7), V(6, 9) },
+            new[] { V(1, 2), V(6, 2), V(11, 2), V(2, 7), V(7, 7), V(12, 7) },
+            new[] { V(6, 2), V(11, 2), V(1, 3), V(2, 7), V(7, 7), V(11, 7) },
+            new[] { V(3, 0), V(8, 2), V(13, 2), V(2, 4), V(8, 4), V(13, 7), V(2, 9), V(8, 9), V(13, 9) },
+            new[] { V(2, 1), V(12, 1), V(7, 2), V(2, 6), V(7, 6), V(12, 6), V(2, 10), V(7, 10), V(12, 10) },
+            new[] { V(2, 1), V(7, 2), V(11, 2), V(2, 6), V(7, 6), V(11, 6), V(6, 9), V(1, 10), V(11, 11) },
+            new[] { V(2, 1), V(7, 2), V(12, 2), V(2, 6), V(7, 7), V(12, 7), V(2, 9), V(12, 10), V(7, 11) },
+            new[] { V(2, 2), V(7, 2), V(12, 2), V(7, 5), V(12, 5), V(2, 6), V(7, 9), V(12, 10), V(2, 11) },
+            new[] { V(2, 0), V(7, 1), V(12, 1), V(2, 5), V(7, 5), V(12, 6), V(2, 10), V(7, 10), V(12, 10) },
+        };
+        for (int i = 0; i < soluciones.Length; i++) Resolver(Levels.Todos[Levels.PrimerNivel(Levels.Primavera) + i], soluciones[i]);
+    }
+
+    void CampanaOtono()
+    {
+        Vector2Int[][] soluciones =
+        {
+            new[] { V(3, 2), V(1, 3), V(5, 4) },
+            new[] { V(0, 2), V(3, 2), V(4, 3) },
+            new[] { V(5, 1), V(2, 3), V(4, 3), V(7, 4) },
+            new[] { V(0, 2), V(4, 2), V(8, 2), V(1, 6), V(6, 6) },
+            new[] { V(7, 0), V(2, 1), V(7, 4), V(2, 6), V(7, 7) },
+            new[] { V(0, 1), V(4, 2), V(7, 2), V(2, 5), V(7, 7) },
+            new[] { V(2, 0), V(7, 1), V(8, 3), V(7, 4), V(2, 5), V(4, 7) },
+            new[] { V(2, 2), V(4, 2), V(9, 2), V(2, 6), V(7, 6), V(11, 6), V(8, 8) },
+            new[] { V(10, 1), V(2, 2), V(5, 2), V(10, 6), V(0, 7), V(4, 7), V(9, 7) },
+            new[] { V(11, 0), V(1, 2), V(6, 2), V(11, 2), V(2, 7), V(6, 7), V(11, 7) },
+            new[] { V(7, 0), V(2, 2), V(6, 2), V(12, 2), V(2, 5), V(10, 5), V(5, 6) },
+            new[] { V(2, 2), V(7, 2), V(10, 2), V(2, 4), V(2, 5), V(7, 6), V(12, 6), V(3, 8) },
+            new[] { V(6, 0), V(0, 1), V(11, 2), V(5, 3), V(5, 5), V(10, 5), V(11, 5), V(2, 6) },
+            new[] { V(0, 1), V(4, 1), V(6, 2), V(11, 2), V(3, 4), V(2, 6), V(7, 6), V(13, 6), V(11, 7) },
+            new[] { V(12, 1), V(2, 2), V(7, 2), V(5, 4), V(10, 4), V(14, 5), V(2, 6), V(12, 6), V(8, 8) },
+            new[] { V(10, 1), V(14, 1), V(1, 2), V(6, 2), V(6, 5), V(8, 5), V(13, 6), V(1, 7), V(10, 8), V(5, 9) },
+            new[] { V(7, 1), V(0, 2), V(3, 2), V(10, 2), V(14, 2), V(5, 6), V(1, 7), V(6, 7), V(9, 7), V(13, 7) },
+            new[] { V(10, 0), V(1, 1), V(5, 2), V(14, 2), V(2, 5), V(9, 5), V(13, 6), V(2, 7), V(7, 7), V(11, 8), V(14, 9) },
+            new[] { V(5, 1), V(8, 1), V(2, 2), V(13, 2), V(9, 3), V(6, 4), V(1, 5), V(13, 6), V(7, 8), V(12, 8), V(2, 9) },
+            new[] { V(9, 0), V(13, 0), V(2, 1), V(5, 2), V(7, 3), V(9, 4), V(13, 4), V(2, 5), V(7, 8), V(15, 8), V(2, 9), V(11, 9) },
+        };
+        for (int i = 0; i < soluciones.Length; i++) Resolver(Levels.Todos[Levels.PrimerNivel(Levels.Otono) + i], soluciones[i]);
+    }
+
+    void CampanaExtra()
+    {
+        Vector2Int[][] soluciones =
+        {
+            new[] { V(1, 0), V(0, 2), V(7, 2), V(12, 2), V(12, 3), V(1, 4), V(6, 4), V(7, 6), V(12, 6), V(2, 7), V(12, 7), V(4, 9), V(7, 9) },
+            new[] { V(7, 0), V(0, 2), V(2, 2), V(6, 2), V(12, 2), V(11, 3), V(4, 6), V(13, 6), V(1, 7), V(7, 7), V(12, 7), V(3, 8), V(10, 8) },
+            new[] { V(7, 1), V(3, 2), V(12, 2), V(8, 3), V(12, 3), V(8, 4), V(2, 5), V(1, 6), V(1, 8), V(3, 8), V(5, 8), V(10, 8), V(12, 8), V(4, 9) },
+            new[] { V(1, 0), V(3, 0), V(5, 2), V(8, 2), V(13, 2), V(14, 2), V(10, 3), V(2, 4), V(0, 7), V(8, 7), V(14, 7), V(6, 8), V(11, 8), V(2, 9) },
+            new[] { V(5, 0), V(0, 1), V(1, 2), V(6, 2), V(10, 2), V(15, 2), V(7, 3), V(13, 3), V(2, 5), V(7, 6), V(12, 7), V(8, 8), V(13, 8), V(0, 9), V(4, 9) },
+            new[] { V(2, 0), V(14, 0), V(6, 1), V(0, 2), V(11, 2), V(15, 2), V(8, 3), V(13, 3), V(3, 5), V(11, 7), V(2, 8), V(5, 8), V(9, 8), V(13, 8), V(3, 10) },
+            new[] { V(9, 0), V(16, 1), V(2, 2), V(7, 2), V(12, 2), V(14, 2), V(2, 3), V(4, 4), V(7, 6), V(9, 7), V(14, 7), V(15, 7), V(2, 8), V(9, 8), V(7, 10), V(14, 10) },
+            new[] { V(5, 1), V(14, 1), V(1, 2), V(3, 2), V(10, 2), V(14, 2), V(7, 3), V(7, 4), V(12, 4), V(2, 6), V(1, 7), V(6, 9), V(8, 9), V(12, 9), V(14, 9), V(2, 11) },
+            new[] { V(5, 0), V(2, 1), V(10, 1), V(14, 2), V(4, 3), V(9, 3), V(0, 4), V(5, 4), V(14, 4), V(8, 8), V(12, 8), V(1, 9), V(3, 9), V(8, 9), V(13, 9), V(15, 9), V(2, 11) },
+            new[] { V(9, 0), V(0, 1), V(4, 2), V(12, 2), V(16, 2), V(7, 3), V(2, 4), V(8, 4), V(0, 5), V(9, 6), V(14, 6), V(14, 7), V(2, 9), V(7, 9), V(11, 9), V(2, 10), V(14, 11), V(15, 11) },
+        };
+        for (int i = 0; i < soluciones.Length; i++)
+        {
+            var d = Levels.Todos[Levels.PrimerNivel(Levels.Extra) + i];
+            Comprobar(Tiene(d.filas, '.') && Tiene(d.filas, 'A') && Tiene(d.filas, 'M') && Tiene(d.filas, '#'), "mecánicas combinadas en " + d.nombre);
+            Resolver(d, soluciones[i]);
+            Comprobar(gm.CubosCongelados && !gm.PuedeDeshacer && Tema.Extra && Tema.Invierno, "hielo y tema extra en " + d.nombre);
         }
     }
 

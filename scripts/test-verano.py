@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprueba el orden de mundos, verano e invierno y, opcionalmente, ejecuta Unity."""
+"""Comprueba la campaña de 90 niveles y sus reglas y, opcionalmente, ejecuta Unity."""
 
 import argparse
 import os
@@ -39,7 +39,88 @@ SOLUCIONES_INVIERNO = [
     [(2, 1), (6, 2), (10, 2), (2, 4), (5, 5), (9, 5), (11, 5)],
     [(1, 1), (12, 1), (4, 2), (8, 2), (2, 4), (3, 5), (12, 5), (7, 6)],
 ]
-MUNDOS = {"Primavera": 0, "Verano": 1, "Otono": 2, "Invierno": 3}
+MUNDOS = {"Primavera": 0, "Verano": 1, "Otono": 2, "Invierno": 3, "Extra": 4}
+
+SOLUCIONES_PRIMAVERA = [
+    [(4, 2), (2, 3)],
+    [(1, 2), (5, 2), (3, 3)],
+    [(0, 2), (5, 2), (3, 3)],
+    [(7, 0), (1, 2), (1, 4), (6, 4)],
+    [(2, 1), (7, 1), (2, 5), (7, 6)],
+    [(7, 1), (2, 2), (2, 6), (7, 6)],
+    [(7, 0), (2, 2), (2, 5), (7, 5)],
+    [(3, 1), (7, 1), (9, 4), (2, 5), (7, 6)],
+    [(2, 2), (9, 2), (7, 4), (2, 6), (9, 6)],
+    [(2, 2), (6, 2), (11, 2), (2, 7), (7, 7), (10, 7)],
+    [(2, 2), (7, 2), (12, 2), (1, 7), (6, 7), (10, 7)],
+    [(2, 2), (8, 2), (13, 2), (6, 4), (2, 7), (11, 7), (6, 9)],
+    [(1, 2), (6, 2), (11, 2), (2, 7), (7, 7), (12, 7)],
+    [(6, 2), (11, 2), (1, 3), (2, 7), (7, 7), (11, 7)],
+    [(3, 0), (8, 2), (13, 2), (2, 4), (8, 4), (13, 7), (2, 9), (8, 9), (13, 9)],
+    [(2, 1), (12, 1), (7, 2), (2, 6), (7, 6), (12, 6), (2, 10), (7, 10), (12, 10)],
+    [(2, 1), (7, 2), (11, 2), (2, 6), (7, 6), (11, 6), (6, 9), (1, 10), (11, 11)],
+    [(2, 1), (7, 2), (12, 2), (2, 6), (7, 7), (12, 7), (2, 9), (12, 10), (7, 11)],
+    [(2, 2), (7, 2), (12, 2), (7, 5), (12, 5), (2, 6), (7, 9), (12, 10), (2, 11)],
+    [(2, 0), (7, 1), (12, 1), (2, 5), (7, 5), (12, 6), (2, 10), (7, 10), (12, 10)],
+]
+SOLUCIONES_OTONO = [
+    [(3, 2), (1, 3), (5, 4)],
+    [(0, 2), (3, 2), (4, 3)],
+    [(5, 1), (2, 3), (4, 3), (7, 4)],
+    [(0, 2), (4, 2), (8, 2), (1, 6), (6, 6)],
+    [(7, 0), (2, 1), (7, 4), (2, 6), (7, 7)],
+    [(0, 1), (4, 2), (7, 2), (2, 5), (7, 7)],
+    [(2, 0), (7, 1), (8, 3), (7, 4), (2, 5), (4, 7)],
+    [(2, 2), (4, 2), (9, 2), (2, 6), (7, 6), (11, 6), (8, 8)],
+    [(10, 1), (2, 2), (5, 2), (10, 6), (0, 7), (4, 7), (9, 7)],
+    [(11, 0), (1, 2), (6, 2), (11, 2), (2, 7), (6, 7), (11, 7)],
+    [(7, 0), (2, 2), (6, 2), (12, 2), (2, 5), (10, 5), (5, 6)],
+    [(2, 2), (7, 2), (10, 2), (2, 4), (2, 5), (7, 6), (12, 6), (3, 8)],
+    [(6, 0), (0, 1), (11, 2), (5, 3), (5, 5), (10, 5), (11, 5), (2, 6)],
+    [(0, 1), (4, 1), (6, 2), (11, 2), (3, 4), (2, 6), (7, 6), (13, 6), (11, 7)],
+    [(12, 1), (2, 2), (7, 2), (5, 4), (10, 4), (14, 5), (2, 6), (12, 6), (8, 8)],
+    [(10, 1), (14, 1), (1, 2), (6, 2), (6, 5), (8, 5), (13, 6), (1, 7), (10, 8), (5, 9)],
+    [(7, 1), (0, 2), (3, 2), (10, 2), (14, 2), (5, 6), (1, 7), (6, 7), (9, 7), (13, 7)],
+    [(10, 0), (1, 1), (5, 2), (14, 2), (2, 5), (9, 5), (13, 6), (2, 7), (7, 7), (11, 8), (14, 9)],
+    [(5, 1), (8, 1), (2, 2), (13, 2), (9, 3), (6, 4), (1, 5), (13, 6), (7, 8), (12, 8), (2, 9)],
+    [(9, 0), (13, 0), (2, 1), (5, 2), (7, 3), (9, 4), (13, 4), (2, 5), (7, 8), (15, 8), (2, 9), (11, 9)],
+]
+SOLUCIONES_EXTRA = [
+    [(1, 0), (0, 2), (7, 2), (12, 2), (12, 3), (1, 4), (6, 4), (7, 6), (12, 6), (2, 7), (12, 7), (4, 9), (7, 9)],
+    [(7, 0), (0, 2), (2, 2), (6, 2), (12, 2), (11, 3), (4, 6), (13, 6), (1, 7), (7, 7), (12, 7), (3, 8), (10, 8)],
+    [(7, 1), (3, 2), (12, 2), (8, 3), (12, 3), (8, 4), (2, 5), (1, 6), (1, 8), (3, 8), (5, 8), (10, 8), (12, 8), (4, 9)],
+    [(1, 0), (3, 0), (5, 2), (8, 2), (13, 2), (14, 2), (10, 3), (2, 4), (0, 7), (8, 7), (14, 7), (6, 8), (11, 8), (2, 9)],
+    [(5, 0), (0, 1), (1, 2), (6, 2), (10, 2), (15, 2), (7, 3), (13, 3), (2, 5), (7, 6), (12, 7), (8, 8), (13, 8), (0, 9), (4, 9)],
+    [(2, 0), (14, 0), (6, 1), (0, 2), (11, 2), (15, 2), (8, 3), (13, 3), (3, 5), (11, 7), (2, 8), (5, 8), (9, 8), (13, 8), (3, 10)],
+    [(9, 0), (16, 1), (2, 2), (7, 2), (12, 2), (14, 2), (2, 3), (4, 4), (7, 6), (9, 7), (14, 7), (15, 7), (2, 8), (9, 8), (7, 10), (14, 10)],
+    [(5, 1), (14, 1), (1, 2), (3, 2), (10, 2), (14, 2), (7, 3), (7, 4), (12, 4), (2, 6), (1, 7), (6, 9), (8, 9), (12, 9), (14, 9), (2, 11)],
+    [(5, 0), (2, 1), (10, 1), (14, 2), (4, 3), (9, 3), (0, 4), (5, 4), (14, 4), (8, 8), (12, 8), (1, 9), (3, 9), (8, 9), (13, 9), (15, 9), (2, 11)],
+    [(9, 0), (0, 1), (4, 2), (12, 2), (16, 2), (7, 3), (2, 4), (8, 4), (0, 5), (9, 6), (14, 6), (14, 7), (2, 9), (7, 9), (11, 9), (2, 10), (14, 11), (15, 11)],
+]
+SOLUCIONES += [
+    [(2, 1), (7, 1), (10, 1), (10, 2), (2, 4), (7, 4), (10, 4), (10, 5)],
+    [(2, 0), (7, 1), (0, 2), (11, 2), (8, 3), (2, 5), (5, 5), (10, 5)],
+    [(2, 1), (7, 2), (9, 2), (3, 3), (12, 3), (1, 5), (4, 5), (7, 5), (11, 5)],
+    [(6, 1), (11, 1), (1, 2), (9, 3), (4, 5), (2, 6), (6, 6), (10, 6), (11, 6)],
+    [(12, 1), (2, 2), (6, 2), (7, 2), (3, 5), (6, 6), (12, 6), (2, 7), (8, 7), (14, 7)],
+    [(2, 1), (9, 1), (2, 2), (7, 2), (12, 2), (11, 6), (2, 7), (5, 7), (8, 7), (12, 7)],
+    [(11, 0), (7, 1), (2, 2), (7, 2), (2, 3), (12, 3), (7, 6), (2, 7), (3, 7), (7, 7), (12, 7)],
+    [(2, 2), (3, 2), (8, 2), (9, 2), (13, 2), (3, 5), (2, 7), (6, 7), (8, 7), (11, 7), (13, 7)],
+    [(3, 1), (2, 2), (8, 2), (12, 2), (14, 2), (3, 4), (8, 7), (12, 7), (2, 8), (3, 8), (7, 8), (13, 8)],
+    [(7, 1), (2, 2), (12, 2), (2, 3), (7, 3), (13, 3), (8, 4), (13, 7), (2, 8), (3, 8), (7, 8), (12, 8)],
+]
+SOLUCIONES_INVIERNO += [
+    [(13, 1), (2, 2), (5, 2), (8, 2), (5, 5), (2, 6), (8, 6), (12, 6)],
+    [(2, 2), (6, 2), (9, 2), (13, 2), (2, 6), (5, 6), (8, 6), (13, 6)],
+    [(1, 1), (7, 2), (10, 2), (14, 2), (2, 5), (6, 7), (8, 7), (13, 7), (1, 8)],
+    [(2, 2), (6, 2), (9, 2), (14, 2), (14, 4), (2, 7), (7, 7), (8, 7), (13, 7)],
+    [(12, 1), (2, 2), (7, 2), (3, 3), (13, 3), (7, 4), (9, 6), (2, 8), (13, 8), (7, 9)],
+    [(14, 1), (2, 2), (9, 2), (7, 3), (2, 4), (11, 4), (15, 5), (2, 8), (7, 8), (12, 9)],
+    [(1, 2), (6, 2), (9, 2), (13, 2), (8, 3), (2, 5), (13, 5), (1, 6), (3, 8), (8, 8), (13, 8)],
+    [(2, 2), (7, 2), (9, 2), (14, 2), (8, 4), (14, 4), (2, 5), (2, 8), (7, 8), (9, 8), (14, 8)],
+    [(2, 1), (6, 2), (8, 2), (14, 2), (4, 4), (8, 4), (13, 4), (2, 5), (2, 8), (6, 8), (8, 8), (13, 8)],
+    [(2, 2), (4, 2), (9, 2), (14, 2), (7, 4), (3, 6), (14, 6), (9, 7), (1, 9), (6, 9), (9, 9), (14, 9)],
+]
 
 
 def tipo(filas, x, y):
@@ -198,7 +279,8 @@ def niveles():
     texto = LEVELS.read_text()
     assert 'nombre = "Verano"' in texto and 'verano = true' in texto, "Verano no está registrado"
     assert 'nombre = "Invierno"' in texto and 'invierno = true' in texto, "Invierno no está registrado"
-    patron = r'new LevelData \{ nombre = "([^"]+)", cubos = (\d+), mundo = (Primavera|Verano|Otono|Invierno|\d+), filas = new\[\] \{(.*?)\}\}'
+    assert 'nombre = "Extra"' in texto and 'extra = true' in texto, "Extra no está registrado"
+    patron = r'new LevelData \{ nombre = "([^"]+)", cubos = (\d+), mundo = (Primavera|Verano|Otono|Invierno|Extra|\d+), filas = new\[\] \{(.*?)\}\}'
     return [(nombre, int(cubos), MUNDOS[mundo] if mundo in MUNDOS else int(mundo), re.findall(r'"([.#AM]+)"', filas))
             for nombre, cubos, mundo, filas in re.findall(patron, texto, re.S)]
 
@@ -210,20 +292,34 @@ def comprobar(condicion, mensaje):
 
 def estaticas():
     todos = niveles()
-    comprobar(len(todos) == 50, f"Se esperaban 50 niveles, hay {len(todos)}")
-    comprobar([sum(l[2] == m for l in todos) for m in range(4)] == [20, 10, 10, 10], "Conteo de mundos")
-    comprobar([l[2] for l in todos] == [0] * 20 + [1] * 10 + [2] * 10 + [3] * 10, "Orden Primavera → Verano → Otoño → Invierno")
+    comprobar(len(todos) == 90, f"Se esperaban 90 niveles, hay {len(todos)}")
+    comprobar([sum(l[2] == m for l in todos) for m in range(5)] == [20, 20, 20, 20, 10], "Conteo de mundos")
+    comprobar([l[2] for l in todos] == [0] * 20 + [1] * 20 + [2] * 20 + [3] * 20 + [4] * 10, "Orden Primavera → Verano → Otoño → Invierno → Extra")
     comprobar(all(len(set(map(len, l[3]))) == 1 and all(c in '.#AM' for f in l[3] for c in f) for l in todos), "Mapas rectangulares y símbolos válidos")
+    comprobar(len({l[0] for l in todos}) == 90, "Nombres únicos")
     texto = LEVELS.read_text()
-    comprobar(re.findall(r'new MundoData \{ nombre = "([^"]+)"', texto) == ["Primavera", "Verano", "Otoño", "Invierno"], "Orden del selector y los datos de mundos")
+    comprobar(re.findall(r'new MundoData \{ nombre = "([^"]+)"', texto) == ["Primavera", "Verano", "Otoño", "Invierno", "Extra"], "Orden del selector y los datos de mundos")
+    comprobar(todos[0][0] == "Primer riego" and todos[19][0] == "La cosecha final" and todos[20][0] == "Un cubo no basta" and
+              todos[29][0] == "Girasoles al sol" and todos[40][0] == "Hojas caídas" and todos[49][0] == "La gran calabaza" and
+              todos[60][0] == "Primera escarcha" and todos[69][0] == "El último copo" and todos[80][0] == "Todas las estaciones", "Los niveles originales conservan sus posiciones dentro de su mundo")
+    primavera = [l for l in todos if l[2] == MUNDOS["Primavera"]]
     verano = [l for l in todos if l[2] == MUNDOS["Verano"]]
     otono = [l for l in todos if l[2] == MUNDOS["Otono"]]
     invierno = [l for l in todos if l[2] == MUNDOS["Invierno"]]
-    comprobar([l[1] for l in verano] == [2, 2, 3, 4, 4, 4, 5, 6, 6, 8], "Progresión de cubos de verano")
-    comprobar([l[1] for l in invierno] == [2, 2, 3, 3, 4, 4, 5, 6, 7, 8], "Progresión de cubos de invierno")
-    comprobar(all(any('M' in fila for fila in l[3]) for l in otono), "Otoño conserva los muros")
+    extra = [l for l in todos if l[2] == MUNDOS["Extra"]]
+    comprobar([l[1] for l in verano] == [2, 2, 3, 4, 4, 4, 5, 6, 6, 8, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12], "Progresión de cubos de verano")
+    comprobar([l[1] for l in otono] == [3, 3, 4, 5, 5, 5, 6, 7, 7, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12], "Progresión de cubos de otoño")
+    comprobar([l[1] for l in invierno] == [2, 2, 3, 3, 4, 4, 5, 6, 7, 8, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12], "Progresión de cubos de invierno")
+    comprobar([l[1] for l in extra] == [13, 13, 14, 14, 15, 15, 16, 16, 17, 18], "Progresión de dificultad del mundo extra")
+    comprobar(all(not any(c in 'AM' for fila in l[3] for c in fila) for l in primavera), "Primavera conserva el riego normal")
+    comprobar(all(any('M' in fila for fila in l[3]) and not any('A' in fila for fila in l[3]) for l in otono), "Otoño conserva los muros y no tiene árida")
     comprobar(all(not any('M' in fila for fila in l[3]) for l in verano), "Verano no tiene muros bloqueantes")
     comprobar(all(not any(c in 'AM' for fila in l[3] for c in fila) for l in invierno), "Invierno no tiene tierra árida ni muros")
+    for nombre, _, _, filas in extra:
+        comprobar(all(any(c in fila for fila in filas) for c in '.A#M'), f"{nombre}: debe combinar tierra normal, árida, rocas y muros")
+        sin_muros = [fila.replace('M', '.') for fila in filas]
+        celdas = [(x, y) for y, fila in enumerate(filas) for x, c in enumerate(fila) if fertil(c)]
+        comprobar(any(not alcanza(filas, p, q) and alcanza(sin_muros, p, q) for p in celdas for q in celdas), f"{nombre}: los muros deben afectar al riego")
     comprobar(fuentes([".A."], 1, 0, [(1, 0)]) == 1, "El cubo propio cuenta una vez")
     comprobar(not solucion([".A."], [(1, 0)]), "Un cubo propio no moja la tierra árida")
     comprobar(not solucion([".A."], [(0, 0), (0, 0)]), "El mismo cubo no cuenta dos veces")
@@ -238,19 +334,16 @@ def estaticas():
     comprobar(not solucion(muro, [(0, 0), (2, 0)]), "Un cubo al otro lado del muro no cuenta")
     comprobar(solucion(muro, [(0, 0), (2, 0), (3, 0)]), "Solución con muro")
     comprobar(not alcanza(["...", ".M.", "..."], (0, 0), (2, 1)), "El muro corta diagonales torcidas")
-    for (nombre, cubos, _, filas), testigos in zip(verano, SOLUCIONES):
-        comprobar(len(set(map(len, filas))) == 1, f"{nombre}: filas de distinto tamaño")
-        comprobar(any("A" in fila for fila in filas) and any("." in fila for fila in filas), f"{nombre}: tierra normal y árida")
-        comprobar(len(testigos) == cubos and solucion(filas, testigos), f"{nombre}: solución inválida")
-        resultado = minimo(filas)
-        comprobar(resultado == cubos, f"{nombre}: mínimo {resultado}, esperado {cubos}")
-    for (nombre, cubos, _, filas), testigos in zip(invierno, SOLUCIONES_INVIERNO):
-        comprobar(len(set(map(len, filas))) == 1, f"{nombre}: filas de distinto tamaño")
-        comprobar(len(testigos) == cubos and solucion(filas, testigos), f"{nombre}: solución inválida")
-        resultado = minimo(filas)
-        comprobar(resultado == cubos, f"{nombre}: mínimo {resultado}, esperado {cubos}")
+    for niveles_mundo, testigos_mundo in ((primavera, SOLUCIONES_PRIMAVERA), (verano, SOLUCIONES), (otono, SOLUCIONES_OTONO), (invierno, SOLUCIONES_INVIERNO), (extra, SOLUCIONES_EXTRA)):
+        comprobar(len(niveles_mundo) == len(testigos_mundo), "Faltan soluciones de prueba")
+        for (nombre, cubos, _, filas), testigos in zip(niveles_mundo, testigos_mundo):
+            if niveles_mundo is verano:
+                comprobar(any("A" in fila for fila in filas) and any("." in fila for fila in filas), f"{nombre}: tierra normal y árida")
+            comprobar(len(testigos) == cubos and solucion(filas, testigos), f"{nombre}: solución inválida")
+            resultado = minimo(filas)
+            comprobar(resultado == cubos, f"{nombre}: mínimo {resultado}, esperado {cubos}")
     comprobar(alcanza([".#."], (0, 0), (2, 0)), "Las rocas normales no bloquean el agua")
-    print("MUNDOS ESTÁTICO OK: 50 niveles; verano sin muros, 2 cubos distintos; invierno sin árida ni muros, soluciones y mínimos.", flush=True)
+    print("MUNDOS ESTÁTICO OK: 90 niveles; 20 por mundo, 10 extra; soluciones y mínimos, mecánicas combinadas y rocas sin bloqueo.", flush=True)
 
 
 def contenido(path):
@@ -284,12 +377,12 @@ def ejecutable(build, timeout, logs):
             texto = contenido(log) + contenido(salida)
             if "MUNDOS_TEST_FAIL" in texto:
                 raise RuntimeError(next(linea for linea in texto.splitlines() if "MUNDOS_TEST_FAIL" in linea))
-            if "MUNDOS_TEST_OK 50" in texto:
+            if "MUNDOS_TEST_OK 90" in texto:
                 try:
                     proceso.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     pass
-                print("MUNDOS UNITY OK: orden y guardado; 20 niveles de verano/invierno resueltos; hielo, reinicio y supervivencia.", flush=True)
+                print("MUNDOS UNITY OK: 90 niveles resueltos; guardados, tecla º, mecánicas combinadas, hielo, reinicio y supervivencia.", flush=True)
                 return
             if proceso.poll() is not None:
                 raise RuntimeError(f"El ejecutable terminó sin resultado (código {proceso.returncode})")
@@ -315,11 +408,15 @@ def ejecutable(build, timeout, logs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--player", type=Path, help="Directorio con tierra.x86_64; ejecuta también la prueba en Unity")
-    parser.add_argument("--timeout", type=int, default=90)
+    parser.add_argument("--solo-unity", action="store_true", help="Omite la comprobación estática si ya se ejecutó por separado")
+    parser.add_argument("--timeout", type=int, default=240)
     parser.add_argument("--logs", type=Path, help="Directorio opcional para el log del ejecutable")
     args = parser.parse_args()
+    if args.solo_unity and not args.player:
+        parser.error("--solo-unity requiere --player")
     try:
-        estaticas()
+        if not args.solo_unity:
+            estaticas()
         if args.player:
             ejecutable(args.player, args.timeout, args.logs)
         return 0
