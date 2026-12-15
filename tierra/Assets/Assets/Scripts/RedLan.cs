@@ -24,16 +24,16 @@ static class RedLan
                     continue;
 
                 string nombre = (interfaz.Name + " " + interfaz.Description).ToLowerInvariant();
-                bool virtual = nombre.Contains("docker") || nombre.Contains("veth") || nombre.Contains("virbr") ||
-                               nombre.Contains("vmnet") || nombre.Contains("vbox") || nombre.Contains("virtual") ||
-                               nombre.Contains("tailscale") || nombre.StartsWith("br-") || nombre.StartsWith("wg");
+                bool esVirtual = nombre.Contains("docker") || nombre.Contains("veth") || nombre.Contains("virbr") ||
+                                 nombre.Contains("vmnet") || nombre.Contains("vbox") || nombre.Contains("virtual") ||
+                                 nombre.Contains("tailscale") || nombre.StartsWith("br-") || nombre.StartsWith("wg");
                 foreach (var unicast in interfaz.GetIPProperties().UnicastAddresses)
                 {
                     var ip = unicast.Address;
                     if (ip.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ip)) continue;
                     string texto = ip.ToString();
                     if (!EsUnicast(texto)) continue;
-                    int prioridad = Prioridad(texto) + (virtual ? 10 : 0);
+                    int prioridad = Prioridad(texto) + (esVirtual ? 10 : 0);
                     if (!prioridades.TryGetValue(texto, out int anterior) || prioridad < anterior) prioridades[texto] = prioridad;
                 }
             }
