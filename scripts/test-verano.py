@@ -334,6 +334,12 @@ def estaticas():
     comprobar(not solucion(muro, [(0, 0), (2, 0)]), "Un cubo al otro lado del muro no cuenta")
     comprobar(solucion(muro, [(0, 0), (2, 0), (3, 0)]), "Solución con muro")
     comprobar(not alcanza(["...", ".M.", "..."], (0, 0), (2, 1)), "El muro corta diagonales torcidas")
+    mini = [".......", "..M....", "..A...#"]
+    # Estas coordenadas empiezan arriba; en Unity el mismo primer cubo es (1, 0).
+    primero, segundo = (1, 2), (4, 1)
+    comprobar(fuentes(mini, 2, 2, [primero]) == 1 and fuentes(mini, 3, 0, [primero]) == 0, "El tutorial extra muestra el muro y una fuente para la árida")
+    comprobar(sum(fuentes(mini, x, y, [primero]) >= (2 if c == 'A' else 1) for y, fila in enumerate(mini) for x, c in enumerate(fila) if fertil(c)) == 7, "El primer cubo del tutorial extra moja siete casillas")
+    comprobar(fuentes(mini, 2, 2, [primero, segundo]) == 2 and fuentes(mini, 3, 0, [primero, segundo]) == 1 and solucion(mini, [primero, segundo]), "El segundo cubo del tutorial extra rodea el muro y moja toda la tierra")
     for niveles_mundo, testigos_mundo in ((primavera, SOLUCIONES_PRIMAVERA), (verano, SOLUCIONES), (otono, SOLUCIONES_OTONO), (invierno, SOLUCIONES_INVIERNO), (extra, SOLUCIONES_EXTRA)):
         comprobar(len(niveles_mundo) == len(testigos_mundo), "Faltan soluciones de prueba")
         for (nombre, cubos, _, filas), testigos in zip(niveles_mundo, testigos_mundo):

@@ -374,6 +374,19 @@ sealed class PruebaVerano : MonoBehaviour
 
     void ExtraIntegracion()
     {
+        var guion = typeof(Interfaz).GetMethod("GuionExtra", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+        var tipoGuion = guion.GetType();
+        var cubos = (Vector2Int[])tipoGuion.GetField("cubos").GetValue(guion);
+        var mapa = (string[])tipoGuion.GetField("mapa").GetValue(guion);
+        var tiempoMojado = tipoGuion.GetMethod("TiempoMojado");
+        var fuentes = tipoGuion.GetMethod("Fuentes");
+        Comprobar(cubos.Length == 2 && cubos[0] == V(1, 0) && cubos[1] == V(4, 1), "el tutorial extra usa cubos a ambos lados del muro");
+        for (int y = 0; y < mapa.Length; y++)
+            for (int x = 0; x < mapa[y].Length; x++)
+                if (mapa[y][x] == '.' || mapa[y][x] == 'A')
+                    Comprobar((float)tiempoMojado.Invoke(guion, new object[] { x, mapa.Length - 1 - y }) < 8.3f, "el tutorial extra moja toda la tierra");
+        Comprobar((int)fuentes.Invoke(guion, new object[] { 2, 0, 8.3f }) == 2, "el tutorial extra moja la tierra árida con dos fuentes");
+
         var d = new LevelData { mundo = Levels.Extra, cubos = 2, filas = new[] { ".......", "..M....", "..A...#" } };
         gm.CargarPuzle(d);
         Comprobar(gm.CubosCongelados && Tema.Extra && Tema.Invierno && !gm.PuedeDeshacer, "el extra activa el hielo y su tema");

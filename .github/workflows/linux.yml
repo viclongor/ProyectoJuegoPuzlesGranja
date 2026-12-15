@@ -49,7 +49,21 @@ jobs:
             echo '::error::Configura UNITY_EMAIL y UNITY_PASSWORD en los secretos de Actions.'
             exit 1
           fi
-          mkdir -p build
+          mkdir -p build "$RUNNER_TEMP/puzle-docker"
+          real_docker=$(command -v docker)
+          cat > "$RUNNER_TEMP/puzle-docker/docker" <<'SH'
+          #!/usr/bin/env bash
+          set -o pipefail
+          if [[ "$1" == run && -n "${PUZLE_UNITY_LOG:-}" ]]; then
+            "$PUZLE_REAL_DOCKER" "$@" 2>&1 | tee "$PUZLE_UNITY_LOG"
+          else
+            exec "$PUZLE_REAL_DOCKER" "$@"
+          fi
+          SH
+          chmod +x "$RUNNER_TEMP/puzle-docker/docker"
+          echo "$RUNNER_TEMP/puzle-docker" >> "$GITHUB_PATH"
+          echo "PUZLE_REAL_DOCKER=$real_docker" >> "$GITHUB_ENV"
+          echo "PUZLE_UNITY_LOG=$GITHUB_WORKSPACE/build/unity-ci.log" >> "$GITHUB_ENV"
 
       - name: Guardar la caché de Unity
         uses: actions/cache@v4
@@ -73,15 +87,36 @@ jobs:
           versioning: None
           dockerShmSize: 1025m
           dockerCpuLimit: '2'
-          customParameters: -logFile /github/workspace/build/unity-ci.log
 
       - name: Mostrar errores de compilación de Unity
         if: failure()
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE || secrets.UNITY_LICENCE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          if [ -f build/unity-ci.log ]; then
-            grep -E 'error CS[0-9]+|error:|Exception|Build failed|compilación de Linux' build/unity-ci.log | tail -40 | sed 's/^/::error::/' || true
-            tail -n 80 build/unity-ci.log
-          fi
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          path = Path('build/unity-ci.log')
+          secrets = [os.environ.get(k, '') for k in ('UNITY_LICENSE', 'UNITY_SERIAL', 'UNITY_EMAIL', 'UNITY_PASSWORD')]
+          secrets = sorted((s for s in secrets if s), key=len, reverse=True)
+          def redact(text):
+              for secret in secrets:
+                  text = text.replace(secret, '[REDACTED]')
+              return text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          if not path.is_file():
+              print('::warning::No se capturó la salida de Docker/Unity.')
+          else:
+              lines = path.read_text(errors='replace').splitlines()
+              errors = [line for line in lines if re.search(r'error CS\d+|error:|exception|failed|failure|unable|not found|not available|denied|insufficient|compilaci[oó]n de Linux', line, re.I)]
+              for line in errors[-35:]:
+                  print('::error::' + redact(line.strip()))
+              print('--- últimas líneas de Docker/Unity ---')
+              for line in lines[-60:]:
+                  print(redact(line))
+          PY
 
       - name: Probar los 90 niveles y el desbloqueo en Unity
         timeout-minutes: 5
