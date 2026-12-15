@@ -427,7 +427,11 @@ def main():
             ejecutable(args.player, args.timeout, args.logs)
         return 0
     except Exception as error:
-        print(f"MUNDOS ERROR: {error}", file=sys.stderr)
+        mensaje = f"MUNDOS ERROR: {error}"
+        print(mensaje, file=sys.stderr)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            mensaje = mensaje.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+            print(f"::error::{mensaje}", flush=True)
         return 1
 
 

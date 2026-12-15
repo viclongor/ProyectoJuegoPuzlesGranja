@@ -50,7 +50,8 @@ sealed class PruebaVerano : MonoBehaviour
         }
         catch (Exception e)
         {
-            Debug.LogError("MUNDOS_TEST_FAIL " + e.Message);
+            while (e.InnerException != null) e = e.InnerException;
+            Debug.LogError("MUNDOS_TEST_FAIL " + e.GetType().Name + ": " + e.Message);
         }
         Application.Quit();
     }
