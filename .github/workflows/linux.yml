@@ -49,6 +49,7 @@ jobs:
             echo '::error::Configura UNITY_EMAIL y UNITY_PASSWORD en los secretos de Actions.'
             exit 1
           fi
+          mkdir -p build
 
       - name: Guardar la caché de Unity
         uses: actions/cache@v4
@@ -72,6 +73,15 @@ jobs:
           versioning: None
           dockerShmSize: 1025m
           dockerCpuLimit: '2'
+          customParameters: -logFile /github/workspace/build/unity-ci.log
+
+      - name: Mostrar errores de compilación de Unity
+        if: failure()
+        run: |
+          if [ -f build/unity-ci.log ]; then
+            grep -E 'error CS[0-9]+|error:|Exception|Build failed|compilación de Linux' build/unity-ci.log | tail -40 | sed 's/^/::error::/' || true
+            tail -n 80 build/unity-ci.log
+          fi
 
       - name: Probar los 90 niveles y el desbloqueo en Unity
         timeout-minutes: 5
