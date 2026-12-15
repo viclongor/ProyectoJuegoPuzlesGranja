@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Prueba el ejecutable Linux con un anfitrión y dos clientes en la misma máquina."""
+
+import argparse
+import ipaddress
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+
+READY = re.compile(r"LAN_TEST_HOST_READY ([A-Z0-9]{7}) ([0-9.]+)")
+ROUND = re.compile(r"LAN_TEST_(?:HOST|CLIENT)_ROUND (?:\S+ )?([0-9]+:[0-9]+:[^\s]+)")
+
+
+def contenido(path):
+    try:
+        return path.read_text(errors="replace")
+    except FileNotFoundError:
+        return ""
+
+
+def esperar(procesos, condicion, segundos):
+    limite = time.monotonic() + segundos
+    while time.monotonic() < limite:
+        for nombre, (proceso, log, salida) in procesos.items():
+            texto = contenido(log) + contenido(salida)
+            if "LAN_TEST_ERROR" in texto:
+                raise RuntimeError(f"{nombre}: " + next(line for line in texto.splitlines() if "LAN_TEST_ERROR" in line))
+            if proceso.poll() is not None:
+                raise RuntimeError(f"{nombre} terminó antes de tiempo (código {proceso.returncode})")
+        if condicion():
+            return
+        time.sleep(0.2)
+    raise RuntimeError("Tiempo de espera agotado")
+
+
+def iniciar(ejecutable, carpeta, nombre, modo, extra):
+    log = carpeta / f"{nombre}.log"
+    salida = carpeta / f"{nombre}.stdout.log"
+    home = carpeta / f"home-{nombre}"
+    home.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    env["HOME"] = str(home)
+    env["XDG_CONFIG_HOME"] = str(home / ".config")
+    with salida.open("w") as out:
+        proceso = subprocess.Popen(
+            [str(ejecutable), "-batchmode", "-nographics", "-logFile", str(log), "-lan-test", modo, *extra],
+            cwd=ejecutable.parent,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            env=env,
+        )
+    return proceso, log, salida
+
+
+def firma(texto):
+    encontrado = ROUND.search(texto)
+    return encontrado.group(1) if encontrado else None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("build", type=Path, help="Directorio con tierra.x86_64")
+    parser.add_argument("--timeout", type=int, default=60, help="Tiempo máximo por fase, en segundos")
+    parser.add_argument("--logs", type=Path, help="Directorio para los logs (por defecto build/lan-test)")
+    args = parser.parse_args()
+    build = args.build.resolve()
+    ejecutable = next((build / name for name in ("tierra.x86_64", "tierra") if (build / name).is_file()), None)
+    if ejecutable is None:
+        parser.error(f"No se encontró tierra.x86_64 en {build}")
+    logs = (args.logs or build.parent / "lan-test").resolve()
+    logs.mkdir(parents=True, exist_ok=True)
+    procesos = {}
+    try:
+        procesos["host"] = iniciar(ejecutable, logs, "host", "host", ["-lan-players", "3"])
+        esperar(procesos, lambda: READY.search(contenido(procesos["host"][1])), args.timeout)
+        codigo, ip = READY.search(contenido(procesos["host"][1])).groups()
+        ipaddress.IPv4Address(ip)
+        if int(codigo, 36) != int(ipaddress.IPv4Address(ip)):
+            raise RuntimeError(f"El código {codigo} no corresponde a la IP {ip}")
+        print(f"Sala LAN: código {codigo}, IP {ip}, UDP 7777", flush=True)
+
+        procesos["cliente-codigo"] = iniciar(ejecutable, logs, "cliente-codigo", "client", ["-lan-name", "Codigo", "-lan-address", codigo])
+        procesos["cliente-ip"] = iniciar(ejecutable, logs, "cliente-ip", "client", ["-lan-name", "IP", "-lan-address", ip])
+
+        def completado():
+            host = contenido(procesos["host"][1])
+            por_codigo = contenido(procesos["cliente-codigo"][1])
+            por_ip = contenido(procesos["cliente-ip"][1])
+            return ("LAN_TEST_HOST_JOINED 3" in host and "LAN_TEST_CLIENT_JOINED Codigo" in por_codigo and
+                    "LAN_TEST_CLIENT_JOINED IP" in por_ip and firma(host) and firma(por_codigo) and firma(por_ip))
+
+        esperar(procesos, completado, args.timeout)
+        firmas = [firma(contenido(procesos[nombre][1])) for nombre in ("host", "cliente-codigo", "cliente-ip")]
+        if len(set(firmas)) != 1:
+            raise RuntimeError(f"Los puzles no coinciden: {firmas}")
+        print("LAN OK: anfitrión + 2 clientes; unión por código y por IP; misma ronda y puzle.", flush=True)
+        return 0
+    except Exception as error:
+        print(f"LAN ERROR: {error}", file=sys.stderr)
+        for nombre, (_, log, salida) in procesos.items():
+            for path in (log, salida):
+                texto = contenido(path)
+                if texto:
+                    print(f"--- {nombre}: {path.name} ---", file=sys.stderr)
+                    print("\n".join(texto.splitlines()[-45:]), file=sys.stderr)
+        return 1
+    finally:
+        for _, (proceso, _, _) in reversed(list(procesos.items())):
+            if proceso.poll() is None:
+                proceso.terminate()
+        for _, (proceso, _, _) in reversed(list(procesos.items())):
+            try:
+                proceso.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proceso.kill()
+                proceso.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

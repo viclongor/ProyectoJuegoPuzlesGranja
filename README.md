@@ -35,19 +35,21 @@ cd tierra-linux-x86_64
 
 También puedes ejecutar `./tierra.x86_64` desde esa misma carpeta. El lanzador acepta argumentos de Unity, por ejemplo `./jugar.sh -screen-fullscreen 0` para iniciar en ventana.
 
-### Supervivencia online
+### Supervivencia en LAN (sin Internet)
 
-El modo online está incluido en las compilaciones de Linux. Usa **Multiplayer Services** (sesiones y Relay) y **Netcode for GameObjects**; los paquetes y el símbolo `PUZLE_ONLINE` ya están configurados en el proyecto. No hace falta instalarlos manualmente para jugar el ejecutable.
+El modo **Supervivencia online** del menú funciona por **red local**: los ordenadores se conectan directamente al anfitrión con **Netcode for GameObjects** y **Unity Transport**. No usa Unity Cloud, Relay, cuentas ni Internet. Pueden jugar hasta **4 jugadores** (incluido el anfitrión).
 
-1. Abre **Supervivencia online** y escribe tu nombre.
-2. El anfitrión pulsa **Crear sala nueva** y comparte el código que aparece.
-3. Los demás escriben su nombre y el código, y pulsan **Unirse**. El anfitrión puede empezar cuando estén listos.
+1. Conecta todos los ordenadores a la misma red Wi-Fi o por cable. Abre el juego en cada uno y entra en **Supervivencia online**.
+2. En un ordenador, escribe tu nombre y pulsa **Crear sala nueva**. La sala muestra un **código de 7 caracteres** y la **IP del anfitrión**. Si el ordenador tiene varias IP, puedes pulsar **Otra IP** para elegir la de la red del aula.
+3. En los demás ordenadores, escribe tu nombre y el **código** o la **IP** del anfitrión (por ejemplo, `192.168.1.42`) y pulsa **Unirse**. El anfitrión pulsa **¡Empezar!** cuando todos estén en la sala.
 
-Se necesita conexión a Internet. Si aparece un error al crear o unirse a una sala, comprueba que el proyecto de Unity Cloud asociado al juego tenga habilitados **Authentication** (inicio de sesión anónimo) y **Multiplayer/Relay**. El ID del proyecto ya está en `tierra/ProjectSettings/ProjectSettings.asset`; no se necesita una clave en el ejecutable.
+El anfitrión debe mantener el juego abierto. Si no se conectan, comprueba que están en la misma red y que el cortafuegos del anfitrión permita **UDP 7777**; no hace falta abrir puertos del router. Si aparece `127.0.0.1`, esa dirección solo sirve para probar en el mismo ordenador: comprueba la conexión de red del anfitrión. Las redes de invitados o con aislamiento entre equipos pueden impedir la conexión aunque tengan Internet.
+
+Para probar automáticamente una compilación existente con tres procesos (anfitrión y dos clientes), ejecuta `python3 scripts/test-lan.py build/StandaloneLinux64`. La prueba comprueba la unión por código y por IP y que los tres reciban el mismo puzle.
 
 ### Compilar en GitHub Actions
 
-El workflow [Ejecutable Linux](.github/workflows/linux.yml) compila al subir cambios de `tierra/` o del script a `master` o a la rama de trabajo de Arena. También se puede lanzar manualmente desde **Actions → Ejecutable Linux → Run workflow** cuando el workflow esté en la rama predeterminada del repositorio.
+El workflow [Ejecutable Linux](.github/workflows/linux.yml) compila y prueba la LAN al subir cambios de `tierra/` o de los scripts a `master` o a la rama de trabajo de Arena. También se puede lanzar manualmente desde **Actions → Ejecutable Linux → Run workflow** cuando el workflow esté en la rama predeterminada del repositorio.
 
 Para usar el workflow, configura los secretos de Actions en el repositorio (no los pongas en el código ni los envíes por chat):
 

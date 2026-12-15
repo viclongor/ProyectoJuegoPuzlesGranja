@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Menú principal, pantallas del modo Supervivencia online (crear sala, unirse, sala de espera,
+// Menú principal, pantallas del modo Supervivencia LAN (crear sala, unirse, sala de espera,
 // final) y el marcador de la partida (tiempo, vidas y jugadores).
 public partial class Interfaz
 {
@@ -152,11 +152,11 @@ public partial class Interfaz
             MarronTexto, TextAnchor.MiddleCenter, false, false);
         y += bh + u * 0.75f;
 
-        // Supervivencia online
+        // Supervivencia en la red local
         if (Boton(new Rect(bx, y, bw, bh), new Color(0.98f, 0.72f, 0.68f), SpriteFactory.IcoCorazon, "Supervivencia online", MarronTexto))
             AbrirOnline();
         Texto(new Rect(bx, y + bh + u * 0.05f, bw, u * 0.5f),
-            "Hasta " + Supervivencia.MaxJugadores + " jugadores · 3 vidas · contra el reloj", u * 0.27f,
+            "LAN · hasta " + Supervivencia.MaxJugadores + " jugadores · sin Internet", u * 0.27f,
             MarronTexto, TextAnchor.MiddleCenter, false, false);
 
         GUI.matrix = prev;
@@ -171,7 +171,7 @@ public partial class Interfaz
         float w = Mathf.Min(sa.width - u * 0.6f, u * 8.4f);
         float h = u * 10.2f;
         Matrix4x4 prev;
-        Rect r = AbrirPanel(w, h, "Supervivencia online", out prev);
+        Rect r = AbrirPanel(w, h, "Supervivencia LAN", out prev);
         float x = r.x + u * 0.5f, ancho = r.width - u * 1f;
         float y = r.y + u * 1.35f;
 
@@ -200,6 +200,8 @@ public partial class Interfaz
                 Vector2 c = new Vector2(r.center.x + Mathf.Cos(a) * u * 0.6f, y + u * 4.6f + Mathf.Sin(a) * u * 0.6f);
                 Icono(new Rect(c.x - t, c.y - t, 2f * t, 2f * t), SpriteFactory.Circulo.texture, new Color(0.33f, 0.6f, 0.25f, i / 8f));
             }
+            if (Boton(new Rect(r.center.x - u * 1.8f, r.yMax - u * 1.45f, u * 3.6f, u * 1.15f), Crema, SpriteFactory.IcoCasa, "Cancelar", MarronTexto))
+                sup.Salir();
             GUI.matrix = prev;
             return;
         }
@@ -218,10 +220,10 @@ public partial class Interfaz
         }
         y += u * 1.5f;
 
-        Texto(new Rect(x, y, ancho, u * 0.5f), "— o únete con un código —", u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, false, false);
+        Texto(new Rect(x, y, ancho, u * 0.5f), "— código o IP del anfitrión —", u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, false, false);
         y += u * 0.6f;
         float wCampo = ancho - u * 2.9f;
-        Campo(new Rect(x, y + u * 0.15f, wCampo, u * 0.9f), ref codigoSala, 10, true);
+        Campo(new Rect(x, y + u * 0.15f, wCampo, u * 0.9f), ref codigoSala, 15, true);
         bool hayCodigo = !string.IsNullOrEmpty(codigoSala) && codigoSala.Trim().Length > 0;
         if (Boton(new Rect(x + wCampo + u * 0.2f, y, u * 2.7f, u * 1.2f), Crema, SpriteFactory.IcoFlecha, "Unirse", MarronTexto,
                 hayNombre && hayCodigo))
@@ -232,10 +234,13 @@ public partial class Interfaz
         }
         y += u * 1.45f;
 
-        if (!hayNombre)
-            Texto(new Rect(x, y, ancho, u * 0.6f), "Escribe tu nombre para empezar", u * 0.27f, MarronTexto, TextAnchor.MiddleCenter, false, false);
-        if (!string.IsNullOrEmpty(sup.Error))
-            Texto(new Rect(x, y, ancho, u * 1.4f), sup.Error, u * 0.26f, RojoVida, TextAnchor.UpperCenter, true, false);
+        if (string.IsNullOrEmpty(sup.Error))
+        {
+            string ayuda = hayNombre ? "Misma red Wi-Fi o cable. No hace falta Internet." : "Escribe tu nombre para empezar";
+            Texto(new Rect(x, y, ancho, u * 0.6f), ayuda, u * 0.27f, MarronTexto, TextAnchor.MiddleCenter, false, false);
+        }
+        else
+            Texto(new Rect(x, y, ancho, u * 1.6f), sup.Error, u * 0.26f, RojoVida, TextAnchor.UpperCenter, true, false);
 
         if (Boton(new Rect(r.center.x - u * 1.8f, r.yMax - u * 1.45f, u * 3.6f, u * 1.15f), Crema, SpriteFactory.IcoCasa, "Volver", MarronTexto))
         {
@@ -254,24 +259,39 @@ public partial class Interfaz
         float w = Mathf.Min(sa.width - u * 0.6f, u * 8.4f);
         float h = u * 11f;
         Matrix4x4 prev;
-        Rect r = AbrirPanel(w, h, "Sala de supervivencia", out prev);
+        Rect r = AbrirPanel(w, h, "Sala de supervivencia LAN", out prev);
         float x = r.x + u * 0.5f, ancho = r.width - u * 1f;
         float y = r.y + u * 1.3f;
 
-        Texto(new Rect(x, y, ancho, u * 0.45f), "Código de la sala", u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, false, false);
-        y += u * 0.45f;
+        Texto(new Rect(x, y, ancho, u * 0.4f), "Código de la sala", u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, false, false);
+        y += u * 0.4f;
         string codigo = string.IsNullOrEmpty(sup.Codigo) ? "..." : sup.Codigo;
-        Rect rc = new Rect(x + u * 0.4f, y, ancho - u * 0.8f, u * 1.2f);
+        Rect rc = new Rect(x + u * 0.4f, y, ancho - u * 0.8f, u * 1f);
         Caja(rc, new Color(0.2f, 0.14f, 0.08f));
-        Texto(rc, string.Join(" ", System.Array.ConvertAll(codigo.ToCharArray(), c => c.ToString())), u * 0.7f, new Color(1f, 0.88f, 0.4f));
-        y += u * 1.35f;
-        if (Boton(new Rect(r.center.x - u * 1.5f, y, u * 3f, u * 0.85f), Crema, null, null, MarronTexto))
+        Texto(rc, string.Join(" ", System.Array.ConvertAll(codigo.ToCharArray(), c => c.ToString())), u * 0.6f, new Color(1f, 0.88f, 0.4f));
+        y += u * 1.08f;
+        string ip = string.IsNullOrEmpty(sup.Direccion) ? "..." : sup.Direccion;
+        string info = "IP: " + ip + " · UDP " + RedLan.Puerto;
+        if (RedLan.EsLoopback(sup.Direccion)) info += " · solo este equipo";
+        Texto(new Rect(x, y, ancho, u * 0.35f), info, u * 0.25f, MarronTexto, TextAnchor.MiddleCenter, false, false);
+        y += u * 0.42f;
+
+        bool otra = sup.EsAnfitrion && sup.TieneVariasDirecciones;
+        int botones = otra ? 3 : 2;
+        float bw = (ancho - (botones - 1) * u * 0.15f) / botones;
+        for (int i = 0; i < botones; i++)
         {
-            GUIUtility.systemCopyBuffer = sup.Codigo;
-            Mostrar("Código copiado");
+            Rect boton = new Rect(x + i * (bw + u * 0.15f), y, bw, u * 0.75f);
+            if (Boton(boton, Crema, null, null, MarronTexto))
+            {
+                if (i == 0) { GUIUtility.systemCopyBuffer = sup.Codigo; Mostrar("Código copiado"); }
+                else if (i == 1) { GUIUtility.systemCopyBuffer = sup.Direccion; Mostrar("IP copiada"); }
+                else sup.SiguienteDireccion();
+            }
+            Texto(boton, i == 0 ? "Copiar código" : (i == 1 ? "Copiar IP" : "Otra IP"), u * 0.26f,
+                MarronTexto, TextAnchor.MiddleCenter, true, false);
         }
-        Texto(new Rect(r.center.x - u * 1.5f, y, u * 3f, u * 0.85f), "Copiar código", u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, true, false);
-        y += u * 1.05f;
+        y += u * 0.95f;
 
         Texto(new Rect(x, y, ancho, u * 0.5f), "Jugadores (" + sup.Jugadores.Count + "/" + Supervivencia.MaxJugadores + ")",
             u * 0.32f, MarronTexto, TextAnchor.MiddleLeft, true, false);

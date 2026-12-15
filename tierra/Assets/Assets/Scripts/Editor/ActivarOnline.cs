@@ -7,9 +7,8 @@ using UnityEngine;
 using UnityEditor.Build;
 #endif
 
-// Activa el modo online (símbolo PUZLE_ONLINE) cuando el manifiesto declara los paquetes
-// "Multiplayer Services" y "Netcode for GameObjects". No depende de que sus ensamblados se
-// hayan cargado ya, algo que puede fallar en la primera importación o compilación por lotes.
+// Activa el modo LAN (símbolo PUZLE_ONLINE) cuando el manifiesto declara Netcode for GameObjects
+// y Unity Transport. No necesita servicios de Unity Cloud ni que sus ensamblados se hayan cargado ya.
 [InitializeOnLoad]
 static class ActivarOnline
 {
@@ -17,7 +16,7 @@ static class ActivarOnline
 
     static readonly BuildTargetGroup[] Grupos =
     {
-        BuildTargetGroup.Standalone, BuildTargetGroup.Android, BuildTargetGroup.iOS, BuildTargetGroup.WebGL,
+        BuildTargetGroup.Standalone, BuildTargetGroup.Android, BuildTargetGroup.iOS,
     };
 
     static ActivarOnline()
@@ -33,7 +32,7 @@ static class ActivarOnline
             if (!File.Exists(manifest)) return null;
             string contenido = File.ReadAllText(manifest);
             return contenido.IndexOf("\"com.unity.netcode.gameobjects\"", StringComparison.Ordinal) >= 0 &&
-                   contenido.IndexOf("\"com.unity.services.multiplayer\"", StringComparison.Ordinal) >= 0;
+                   contenido.IndexOf("\"com.unity.transport\"", StringComparison.Ordinal) >= 0;
         }
         catch (Exception e)
         {
@@ -62,8 +61,8 @@ static class ActivarOnline
         }
         if (cambiado)
             Debug.Log(hayPaquetes
-                ? "Puzle de Cultivos: paquetes de red encontrados, modo Supervivencia online ACTIVADO."
-                : "Puzle de Cultivos: faltan los paquetes de red, modo Supervivencia online desactivado.");
+                ? "Puzle de Cultivos: paquetes de red encontrados, modo Supervivencia LAN ACTIVADO."
+                : "Puzle de Cultivos: faltan los paquetes de red, modo Supervivencia LAN desactivado.");
     }
 
     static string Leer(BuildTargetGroup g)

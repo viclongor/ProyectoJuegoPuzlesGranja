@@ -14,7 +14,7 @@ namespace PuzleCultivos.Build
             try
             {
 #if !PUZLE_ONLINE
-                throw new InvalidOperationException("PUZLE_ONLINE no está activo para Standalone; no se publicará una compilación sin modo online.");
+                throw new InvalidOperationException("PUZLE_ONLINE no está activo para Standalone; no se publicará una compilación sin modo LAN.");
 #endif
                 string[] scenes = EditorBuildSettings.scenes
                     .Where(scene => scene.enabled)

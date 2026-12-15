@@ -9,6 +9,7 @@ on:
     paths:
       - 'tierra/**'
       - 'scripts/build-linux.sh'
+      - 'scripts/test-lan.py'
       - '.github/workflows/linux.yml'
 
 permissions:
@@ -69,6 +70,15 @@ jobs:
           versioning: None
           dockerShmSize: 1025m
           dockerCpuLimit: '2'
+
+      - name: Probar LAN con un anfitrión y dos clientes
+        timeout-minutes: 5
+        run: |
+          if command -v xvfb-run >/dev/null && command -v xauth >/dev/null; then
+            xvfb-run -a python3 scripts/test-lan.py build/StandaloneLinux64
+          else
+            python3 scripts/test-lan.py build/StandaloneLinux64
+          fi
 
       - name: Empaquetar el ejecutable y sus datos
         run: bash scripts/build-linux.sh --package-only build/StandaloneLinux64
