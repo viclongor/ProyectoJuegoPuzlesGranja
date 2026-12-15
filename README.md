@@ -4,11 +4,14 @@ Proyecto Unity del juego en [`tierra/`](tierra/). Versión del editor: **6000.6.
 
 ## Mundos
 
-- **Primavera**: 20 niveles de riego normal; cada cubo moja hasta 2 casillas alrededor, incluidas las diagonales.
-- **Otoño**: 10 niveles con piedras muro que cortan el agua.
-- **Verano**: 10 niveles con tierra árida. Se reconoce por las grietas y dos indicadores: necesita que **dos cubos distintos** lleguen a esa misma casilla. Un cubo, incluso colocado encima de la tierra árida, solo cuenta como uno; los dos indicadores llenos indican que está mojada. La tierra normal sigue necesitando un solo cubo. Los muros también cortan el agua en verano. Al mojar toda la tierra de un nivel crecen girasoles.
+El orden de la campaña es **Primavera → Verano → Otoño → Invierno** (50 niveles):
 
-Verano se desbloquea al completar Otoño y aparece en el selector de niveles. También puede aparecer en la Supervivencia LAN a partir de la ronda 7 (en las rondas 7, 11, 15…).
+- **Primavera**: 20 niveles de riego normal; cada cubo moja hasta 2 casillas alrededor, incluidas las diagonales.
+- **Verano**: 10 niveles con tierra árida y sin piedras muro. La tierra árida se reconoce por las grietas y dos indicadores: necesita que **dos cubos distintos** lleguen a esa misma casilla. Un cubo, incluso colocado encima de la tierra árida, solo cuenta como uno; los dos indicadores llenos indican que está mojada. La tierra normal sigue necesitando un solo cubo. Las rocas normales no cortan el agua. Al mojar toda la tierra de un nivel crecen girasoles.
+- **Otoño**: 10 niveles con piedras muro que cortan el agua; las rocas normales siguen sin bloquearlo.
+- **Invierno**: 10 niveles sin tierra árida ni piedras muro. Al colocar un cubo se congela y se marca con un copo de nieve: sigue regando, pero no se puede recoger con clic, clic derecho o pulsación larga, ni deshacer para moverlo. Puedes reiniciar el nivel completo si te equivocas; en Supervivencia, el reloj sigue corriendo al reiniciar.
+
+Cada mundo se desbloquea al completar el anterior. Si ya tenías un guardado del orden anterior, se conservan los niveles completados de cada mundo y se aplica el nuevo orden de desbloqueo. En Supervivencia LAN aparecen Verano desde la ronda 4 (4, 8, 12…), Otoño desde la 7 (7, 11, 15…) e Invierno desde la 10 (10, 14, 18…); las demás rondas son de Primavera.
 
 ## Ejecutable para Linux (x86_64)
 
@@ -55,11 +58,11 @@ El anfitrión debe mantener el juego abierto. Si no se conectan, comprueba que e
 
 Para probar automáticamente una compilación existente con tres procesos (anfitrión y dos clientes), ejecuta `python3 scripts/test-lan.py build/StandaloneLinux64`. La prueba comprueba la unión por código y por IP y que los tres reciban el mismo puzle.
 
-Para comprobar los niveles y las reglas de verano sin Unity, ejecuta `python3 scripts/test-verano.py`. Con una compilación existente, `python3 scripts/test-verano.py --player build/StandaloneLinux64` también comprueba el tablero, el deshacer, la victoria y la supervivencia dentro del ejecutable.
+Para comprobar el orden, los niveles y las reglas de verano e invierno sin Unity, ejecuta `python3 scripts/test-verano.py`. Con una compilación existente, `python3 scripts/test-verano.py --player build/StandaloneLinux64` también comprueba el tablero, el deshacer, los cubos congelados, el reinicio, la victoria y la generación de supervivencia dentro del ejecutable.
 
 ### Compilar en GitHub Actions
 
-El workflow [Ejecutable Linux](.github/workflows/linux.yml) compila y prueba verano y la LAN al subir cambios de `tierra/` o de los scripts a `master` o a la rama de trabajo de Arena. También se puede lanzar manualmente desde **Actions → Ejecutable Linux → Run workflow** cuando el workflow esté en la rama predeterminada del repositorio.
+El workflow [Ejecutable Linux](.github/workflows/linux.yml) compila y prueba verano, invierno y la LAN al subir cambios de `tierra/` o de los scripts a `master` o a la rama de trabajo de Arena. También se puede lanzar manualmente desde **Actions → Ejecutable Linux → Run workflow** cuando el workflow esté en la rama predeterminada del repositorio.
 
 Para usar el workflow, configura los secretos de Actions en el repositorio (no los pongas en el código ni los envíes por chat):
 

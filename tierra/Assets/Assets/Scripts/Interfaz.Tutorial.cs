@@ -3,7 +3,7 @@ using UnityEngine;
 // Ventana emergente "Cómo jugar" con un vídeo animado que se reproduce en bucle.
 // El vídeo se dibuja en tiempo real con los mismos gráficos del juego: no necesita ningún
 // archivo de vídeo y se ve igual en móvil y en ordenador.
-// Hay un guion por mundo: riego, piedras muro y tierra árida.
+// Hay un guion por mundo: riego, tierra árida, piedras muro y cubos congelados.
 public partial class Interfaz
 {
     bool tutorial;
@@ -21,7 +21,7 @@ public partial class Interfaz
     class Guion
     {
         public string titulo;
-        public bool otono, verano;
+        public bool otono, verano, invierno;
         public string[] mapa;                 // de arriba abajo: '.' tierra, 'A' árida, '#' roca, 'M' muro
         public Vector2Int[] cubos;            // dónde se echa cada cubo...
         public float[] tCubos;                // ...y cuándo
@@ -93,11 +93,11 @@ public partial class Interfaz
     // ------------------------------------------------------------------
     // Guiones
     // ------------------------------------------------------------------
-    static Guion guionMundo1, guionMundo2, guionMundo3;
+    static Guion guionPrimavera, guionOtono, guionVerano, guionInvierno;
 
-    static Guion GuionMundo1()
+    static Guion GuionPrimavera()
     {
-        if (guionMundo1 != null) return guionMundo1;
+        if (guionPrimavera != null) return guionPrimavera;
         var p1 = new Vector2Int(1, 1); var p2 = new Vector2Int(4, 1); var roca = new Vector2Int(3, 0);
         var g = new Guion
         {
@@ -125,17 +125,17 @@ public partial class Interfaz
         };
         Vector2 f = g.Fuera;
         g.manoP = new[] { f, f, (Vector2)p1, (Vector2)p1, (Vector2)roca, (Vector2)roca, (Vector2)p2, (Vector2)p2, f, f };
-        guionMundo1 = g;
+        guionPrimavera = g;
         return g;
     }
 
-    static Guion GuionMundo2()
+    static Guion GuionOtono()
     {
-        if (guionMundo2 != null) return guionMundo2;
+        if (guionOtono != null) return guionOtono;
         var abajo = new Vector2Int(2, 0); var arriba = new Vector2Int(2, 2);
         var g = new Guion
         {
-            titulo = "Mundo 2: la piedra muro",
+            titulo = "Mundo 3: la piedra muro",
             otono = true,
             mapa = new[] { ".....", "..M..", "....." },
             cubos = new[] { abajo, arriba },
@@ -158,17 +158,17 @@ public partial class Interfaz
         };
         Vector2 f = g.Fuera;
         g.manoP = new[] { f, f, (Vector2)abajo, (Vector2)abajo, (Vector2)arriba, (Vector2)arriba, f, f };
-        guionMundo2 = g;
+        guionOtono = g;
         return g;
     }
 
-    static Guion GuionMundo3()
+    static Guion GuionVerano()
     {
-        if (guionMundo3 != null) return guionMundo3;
+        if (guionVerano != null) return guionVerano;
         var p1 = new Vector2Int(1, 1); var p2 = new Vector2Int(3, 1);
         var g = new Guion
         {
-            titulo = "Mundo 3: la tierra árida",
+            titulo = "Mundo 2: la tierra árida",
             verano = true,
             mapa = new[] { "#...#", "..A..", "#...#" },
             cubos = new[] { p1, p2 },
@@ -189,7 +189,41 @@ public partial class Interfaz
         };
         Vector2 f = g.Fuera;
         g.manoP = new[] { f, f, (Vector2)p1, (Vector2)p1, (Vector2)p2, (Vector2)p2, f, f };
-        guionMundo3 = g;
+        guionVerano = g;
+        return g;
+    }
+
+    static Guion GuionInvierno()
+    {
+        if (guionInvierno != null) return guionInvierno;
+        var p1 = new Vector2Int(1, 1); var p2 = new Vector2Int(4, 1);
+        var g = new Guion
+        {
+            titulo = "Mundo 4: el agua se congela",
+            invierno = true,
+            mapa = new[] { "..#...", "......", "...#.." },
+            cubos = new[] { p1, p2 },
+            tCubos = new[] { 3f, 7.1f },
+            toqueMal = p1,
+            tToqueMal = 5.5f,
+            tCultivos = 8.3f,
+            tCartel = 10.1f,
+            duracion = 13.5f,
+            subtitulos = new[]
+            {
+                new Subtitulo(0f, 2f, "En invierno, cada cubo se congela al colocarlo"),
+                new Subtitulo(2f, 3.6f, "Echa un cubo: el hielo sigue regando a su alrededor"),
+                new Subtitulo(3.6f, 5f, "El copo de nieve marca el cubo congelado"),
+                new Subtitulo(5f, 6.3f, "No puedes recogerlo ni deshacer para moverlo"),
+                new Subtitulo(6.3f, 8.3f, "Planifica los otros cubos; si te equivocas, reinicia el nivel"),
+                new Subtitulo(8.3f, 10.1f, "¡Toda la tierra mojada! Los cultivos de invierno crecen"),
+                new Subtitulo(10.1f, 13.5f, "El hielo se queda, pero el agua sigue llegando"),
+            },
+            manoT = new[] { 0f, 2f, 2.8f, 4.5f, 5.25f, 6.2f, 6.9f, 7.8f, 8.6f, 13.5f },
+        };
+        Vector2 f = g.Fuera;
+        g.manoP = new[] { f, f, (Vector2)p1, (Vector2)p1, (Vector2)p1, (Vector2)p1, (Vector2)p2, (Vector2)p2, f, f };
+        guionInvierno = g;
         return g;
     }
 
@@ -198,7 +232,7 @@ public partial class Interfaz
 
     public void AbrirTutorial(int mundo)
     {
-        guion = mundo == 2 ? GuionMundo3() : (mundo == 1 ? GuionMundo2() : GuionMundo1());
+        guion = mundo == Levels.Invierno ? GuionInvierno() : (mundo == Levels.Otono ? GuionOtono() : (mundo == Levels.Verano ? GuionVerano() : GuionPrimavera()));
         tutorial = true;
         selector = false;
         tAbrirTutorial = Time.time;
@@ -210,7 +244,7 @@ public partial class Interfaz
     // ------------------------------------------------------------------
     void PanelTutorial()
     {
-        if (guion == null) guion = GuionMundo1();
+        if (guion == null) guion = GuionPrimavera();
         float tAb = Time.time - tAbrirTutorial;
         Velo(0.55f * Mathf.Clamp01(tAb * 4f));
 
@@ -224,7 +258,7 @@ public partial class Interfaz
         Matrix4x4 prev = GUI.matrix;
         GUIUtility.ScaleAroundPivot(new Vector2(s, s), r.center);
 
-        Color colCab = Tema.ColorCabecera(guion.verano ? 2 : (guion.otono ? 1 : 0));
+        Color colCab = Tema.ColorCabecera(guion.invierno ? Levels.Invierno : (guion.verano ? Levels.Verano : (guion.otono ? Levels.Otono : Levels.Primavera)));
         CajaConSombra(r, Crema);
         Rect cab = new Rect(r.x, r.y, r.width, hCab);
         Caja(cab, colCab);
@@ -293,8 +327,8 @@ public partial class Interfaz
     void DibujarVideo(Guion g, float vw, float vh, float tv)
     {
         // fondo de césped
-        Tex(new Rect(0, 0, vw, vh), Texture2D.whiteTexture, g.verano ? new Color(0.73f, 0.54f, 0.25f)
-            : (g.otono ? new Color(0.6f, 0.42f, 0.2f) : new Color(0.36f, 0.58f, 0.28f)));
+        Tex(new Rect(0, 0, vw, vh), Texture2D.whiteTexture, g.invierno ? new Color(0.58f, 0.78f, 0.9f)
+            : (g.verano ? new Color(0.73f, 0.54f, 0.25f) : (g.otono ? new Color(0.6f, 0.42f, 0.2f) : new Color(0.36f, 0.58f, 0.28f))));
 
         float hud = vh * 0.17f;
         vTs = Mathf.Min(vw / (g.W + 0.9f), (vh - hud) / (g.H + 0.9f));
@@ -304,7 +338,7 @@ public partial class Interfaz
         // marco de madera
         Caja(new Rect(vBx - vTs * 0.2f, vBy - vTs * 0.2f, g.W * vTs + vTs * 0.4f, g.H * vTs + vTs * 0.4f), new Color(0.5f, 0.34f, 0.2f));
 
-        Sprite[] rocas = g.otono || g.verano ? SpriteFactory.RocaOtono : SpriteFactory.Roca;
+        Sprite[] rocas = g.invierno ? SpriteFactory.RocaInvierno : (g.otono || g.verano ? SpriteFactory.RocaOtono : SpriteFactory.Roca);
 
         // suelo
         for (int x = 0; x < g.W; x++)
@@ -397,7 +431,8 @@ public partial class Interfaz
         float k = (tv - tap - 0.34f) / 0.3f;
         if (k < 0f) return;
         int f = Mathf.Clamp((int)((tv * 3.5f) % 4f), 0, 3);
-        Tex(Escalar(CeldaVideo(g, p.x, p.y), Ease.OutBack(k)), SpriteFactory.Agua[f].texture, Color.white);
+        Sprite agua = g.invierno ? SpriteFactory.Hielo : SpriteFactory.Agua[f];
+        Tex(Escalar(CeldaVideo(g, p.x, p.y), Ease.OutBack(k)), agua.texture, Color.white);
     }
 
     void DibujarOnda(Guion g, Vector2Int p, float tap, float tv)
@@ -418,7 +453,7 @@ public partial class Interfaz
         else if (e < 0.24f) { tex = SpriteFactory.Joven.texture; k = Ease.OutCubic((e - 0.12f) / 0.12f); }
         else
         {
-            tex = (g.verano ? SpriteFactory.Girasol : (g.otono ? SpriteFactory.Calabaza : SpriteFactory.Maduro)).texture;
+            tex = (g.invierno ? SpriteFactory.CultivoInvierno : (g.verano ? SpriteFactory.Girasol : (g.otono ? SpriteFactory.Calabaza : SpriteFactory.Maduro))).texture;
             k = Ease.OutBack((e - 0.24f) / 0.32f);
         }
         float sx = Mathf.LerpUnclamped(1.25f, 1f, k);
@@ -552,11 +587,12 @@ public partial class Interfaz
         float e = tv - g.tCartel;
         if (e < 0f) return;
 
-        Color[] paleta = g.verano
-            ? new[] { new Color(1f, 0.82f, 0.22f), new Color(1f, 0.65f, 0.2f), new Color(0.4f, 0.78f, 1f), Color.white }
+        Color[] paleta = g.invierno
+            ? new[] { new Color(0.5f, 0.85f, 1f), new Color(0.3f, 0.65f, 0.9f), new Color(0.8f, 0.95f, 1f), Color.white }
+            : (g.verano ? new[] { new Color(1f, 0.82f, 0.22f), new Color(1f, 0.65f, 0.2f), new Color(0.4f, 0.78f, 1f), Color.white }
             : (g.otono ? new[] { new Color(0.93f, 0.52f, 0.15f), new Color(0.82f, 0.26f, 0.14f), new Color(0.96f, 0.77f, 0.25f), Color.white }
             : new[] { new Color(1f, 0.82f, 0.25f), new Color(0.45f, 0.85f, 0.35f), new Color(0.4f, 0.75f, 1f),
-                      new Color(1f, 0.45f, 0.5f), Color.white, new Color(0.8f, 0.55f, 1f) });
+                      new Color(1f, 0.45f, 0.5f), Color.white, new Color(0.8f, 0.55f, 1f) }));
         for (int i = 0; i < 40; i++)
         {
             float hx = Lienzo.Hash(i, 1, 77), hv = Lienzo.Hash(i, 2, 77), hd = Lienzo.Hash(i, 3, 77);

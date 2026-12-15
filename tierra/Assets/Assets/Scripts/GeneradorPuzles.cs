@@ -2,8 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Genera puzles aleatorios para el modo Supervivencia y calcula cuántos cubos hacen falta
-// como mínimo (con las mismas reglas que el juego: muros y tierra árida).
-// Solo lo usa el anfitrión de la sala: los demás reciben el puzle ya hecho.
+// como mínimo (con las mismas reglas que el juego: tierra árida y muros).
+// Introduce primavera, verano, otoño e invierno. Solo lo usa el anfitrión; los demás reciben el puzle ya hecho.
 public static class GeneradorPuzles
 {
     public class Puzle
@@ -11,7 +11,7 @@ public static class GeneradorPuzles
         public string[] filas;
         public int cubos;
         public float tiempo;
-        public int mundo;   // 0 primavera, 1 otoño (muros), 2 verano (tierra árida)
+        public int mundo;   // Levels.Primavera, Verano, Otono o Invierno
     }
 
     const int LimiteNodos = 250000;   // el solver se corta aquí (determinista, no depende del móvil)
@@ -21,10 +21,12 @@ public static class GeneradorPuzles
         var rnd = new System.Random(semilla);
         int w = Mathf.Min(5 + ronda / 2, 11);
         int h = Mathf.Min(4 + ronda / 3, 9);
-        bool otono = ronda >= 4 && ronda % 2 == 0;
-        bool verano = ronda >= 7 && ronda % 4 == 3; // conserva las rondas de otoño existentes
+        bool verano = ronda >= 4 && ronda % 4 == 0;
+        bool otono = ronda >= 7 && ronda % 4 == 3;
+        bool invierno = ronda >= 10 && ronda % 4 == 2;
+        int mundo = invierno ? Levels.Invierno : (otono ? Levels.Otono : (verano ? Levels.Verano : Levels.Primavera));
         float densidadRocas = Mathf.Min(0.16f + ronda * 0.01f, 0.28f);
-        float densidadMuros = otono || verano ? 0.07f : 0f;
+        float densidadMuros = otono ? 0.07f : 0f;
         float densidadArida = verano ? 0.25f : 0f;
 
         Puzle mejor = null;
@@ -40,9 +42,9 @@ public static class GeneradorPuzles
             if (tierra < w * h * 0.45f || (verano && !arida)) continue;
             int cubos = CubosMinimos(filas);
             if (cubos < 2) continue;
-            mejor = new Puzle { filas = filas, cubos = cubos, mundo = verano ? 2 : (otono ? 1 : 0) };
+            mejor = new Puzle { filas = filas, cubos = cubos, mundo = mundo };
             float factor = Mathf.Max(0.6f, 1f - ronda * 0.03f);
-            mejor.tiempo = Mathf.Round((12f + tierra * 0.45f + cubos * 2.5f) * factor + (verano ? 3f : 0f));
+            mejor.tiempo = Mathf.Round((12f + tierra * 0.45f + cubos * 2.5f) * factor + (verano || invierno ? 3f : 0f));
             break;
         }
         if (mejor == null)
@@ -50,13 +52,13 @@ public static class GeneradorPuzles
             // caso de emergencia (casi imposible): un campo sin obstáculos
             var filas = new string[h];
             for (int y = 0; y < h; y++) filas[y] = new string('.', w);
-            if (verano)
+            if (verano || otono)
             {
                 var centro = filas[h / 2].ToCharArray();
-                centro[w / 2] = 'A';
+                centro[w / 2] = verano ? 'A' : 'M';
                 filas[h / 2] = new string(centro);
             }
-            mejor = new Puzle { filas = filas, cubos = CubosMinimos(filas), mundo = verano ? 2 : 0, tiempo = verano ? 33f : 30f };
+            mejor = new Puzle { filas = filas, cubos = CubosMinimos(filas), mundo = mundo, tiempo = verano || invierno ? 33f : 30f };
         }
         return mejor;
     }
@@ -75,7 +77,7 @@ public static class GeneradorPuzles
             for (int i = 0; i < largo; i++)
             {
                 int xx = horizontal ? x + i : x, yy = horizontal ? y : y + i;
-                if (xx < w && yy < h) { g[yy, xx] = 'M'; puestos++; }
+                if (xx < w && yy < h && g[yy, xx] != 'M') { g[yy, xx] = 'M'; puestos++; }
             }
         }
         if (pArida > 0f)

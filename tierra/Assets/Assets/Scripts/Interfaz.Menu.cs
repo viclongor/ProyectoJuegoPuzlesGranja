@@ -133,7 +133,7 @@ public partial class Interfaz
             float tam = i == 1 ? u * 1.3f : u * 1f;
             float cx = r.center.x + (i - 1) * u * 1.3f;
             Texture ico = i == 1 ? SpriteFactory.IcoCubo : (i == 0 ? SpriteFactory.Maduro.texture
-                : (Tema.Verano ? SpriteFactory.Girasol.texture : SpriteFactory.Calabaza.texture));
+                : (Tema.Invierno ? SpriteFactory.CultivoInvierno.texture : (Tema.Verano ? SpriteFactory.Girasol.texture : SpriteFactory.Calabaza.texture)));
             Icono(new Rect(cx - tam / 2f, r.y + u * 1.5f - tam - salto, tam, tam), ico, Color.white);
         }
         Texto(new Rect(r.x, r.y + u * 1.55f, r.width, u * 0.9f), "Puzle de Cultivos", u * 0.72f, new Color(0.33f, 0.55f, 0.2f));

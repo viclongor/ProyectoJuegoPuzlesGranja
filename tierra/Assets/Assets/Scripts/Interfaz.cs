@@ -373,7 +373,12 @@ public partial class Interfaz : MonoBehaviour
     // ------------------------------------------------------------------
     string Pista()
     {
-        if (gm.Ganado || tutorial || EnSupervivencia) return null;
+        if (gm.Ganado || tutorial) return null;
+        if (gm.CubosCongelados)
+            return gm.CubosRestantes > 0 ? "Invierno: los cubos se congelan y no se pueden recoger ni deshacer"
+                : (EnSupervivencia ? "El hielo no se mueve: pulsa Reintentar para probar otra posición"
+                    : "El hielo no se mueve: reinicia el nivel si necesitas probar otra posición");
+        if (EnSupervivencia) return null;
         int faltan = gm.TotalFertil - gm.Mojadas;
         if (gm.NivelActual == 0)
         {
@@ -385,12 +390,12 @@ public partial class Interfaz : MonoBehaviour
             return Application.isMobilePlatform
                 ? "Toca un cubo puesto (o mantén pulsado) para recogerlo"
                 : "Toca un cubo puesto, o clic derecho, para recogerlo";
-        if (gm.NivelActual == Levels.PrimerNivel(1))
-            return "Las piedras muro cortan el agua: la tierra de detrás no se moja";
-        if (gm.NivelActual == Levels.PrimerNivel(2))
+        if (gm.NivelActual == Levels.PrimerNivel(Levels.Verano))
             return "Tierra agrietada: necesita 2 cubos distintos que lleguen hasta ella";
-        if (gm.NivelActual == Levels.PrimerNivel(2) + 1)
+        if (gm.NivelActual == Levels.PrimerNivel(Levels.Verano) + 1)
             return "Un cubo sobre tierra árida cuenta como uno: necesita otro distinto";
+        if (gm.NivelActual == Levels.PrimerNivel(Levels.Otono))
+            return "Las piedras muro cortan el agua: la tierra de detrás no se moja";
         return null;
     }
 
@@ -469,7 +474,8 @@ public partial class Interfaz : MonoBehaviour
         else
         {
             linea1 = "Nivel " + Levels.NumeroEnMundo(n) + " superado";
-            linea2 = gm.MundoActual == 2 ? "¡Toda la tierra, incluso la árida, está mojada!" : "Toda la tierra fértil está mojada";
+            linea2 = gm.MundoActual == Levels.Verano ? "¡Toda la tierra, incluso la árida, está mojada!"
+                : (gm.MundoActual == Levels.Invierno ? "¡Toda la tierra mojada, incluso con el hielo!" : "Toda la tierra fértil está mojada");
         }
         Texto(new Rect(r.x + u * 0.3f, r.y + u * 2.6f, r.width - u * 0.6f, u * 0.6f), linea1,
             u * 0.36f, MarronTexto, TextAnchor.MiddleCenter, true, false);
@@ -601,10 +607,11 @@ public partial class Interfaz : MonoBehaviour
             float tam = u * (0.35f + hv * 0.35f);
             float y = Mathf.Repeat(hd * Screen.height + t * Screen.height * (0.25f + hv * 0.2f), Screen.height + tam) - tam;
             float x = hx * Screen.width + Mathf.Sin(t * 2f + i) * u * 0.5f;
-            Color c = datos.verano ? (i % 2 == 0 ? new Color(1f, 0.82f, 0.3f) : new Color(1f, 0.63f, 0.22f))
-                : (datos.otono ? Tema.ColorHojaCayendo(i) : new Color(0.45f, 0.75f, 0.3f));
+            Color c = datos.invierno ? (i % 2 == 0 ? new Color(0.8f, 0.94f, 1f) : Color.white)
+                : (datos.verano ? (i % 2 == 0 ? new Color(1f, 0.82f, 0.3f) : new Color(1f, 0.63f, 0.22f))
+                : (datos.otono ? Tema.ColorHojaCayendo(i) : new Color(0.45f, 0.75f, 0.3f)));
             GUI.color = new Color(c.r, c.g, c.b, a);
-            Texture adorno = datos.verano ? SpriteFactory.Chispa.texture : SpriteFactory.Hoja.texture;
+            Texture adorno = datos.invierno ? SpriteFactory.Copo.texture : (datos.verano ? SpriteFactory.Chispa.texture : SpriteFactory.Hoja.texture);
             GUI.DrawTexture(new Rect(x, y, tam, tam * (0.4f + 0.6f * Mathf.Abs(Mathf.Sin(t * 3f + i)))), adorno);
         }
         GUI.color = old;

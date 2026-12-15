@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprueba el mundo de verano y, opcionalmente, ejecuta sus pruebas dentro de Unity."""
+"""Comprueba el orden de mundos, verano e invierno y, opcionalmente, ejecuta Unity."""
 
 import argparse
 import os
@@ -21,12 +21,25 @@ SOLUCIONES = [
     [(2, 2), (4, 2), (8, 2)],
     [(1, 2), (4, 2), (8, 2), (12, 2)],
     [(1, 1), (1, 2), (5, 2), (6, 2)],
-    [(4, 1), (2, 2), (8, 2), (4, 3)],
+    [(1, 1), (7, 1), (2, 2), (6, 2)],
     [(2, 0), (7, 1), (4, 3), (1, 4), (6, 4)],
-    [(2, 0), (7, 2), (2, 3), (6, 3), (1, 4), (6, 6)],
+    [(1, 1), (7, 1), (2, 2), (4, 3), (2, 4), (6, 4)],
     [(1, 1), (11, 1), (5, 2), (7, 2), (2, 4), (10, 4)],
     [(3, 1), (8, 1), (10, 2), (2, 3), (6, 3), (3, 5), (8, 5), (10, 5)],
 ]
+SOLUCIONES_INVIERNO = [
+    [(1, 1), (5, 1)],
+    [(1, 2), (5, 2)],
+    [(1, 1), (6, 2), (2, 3)],
+    [(1, 2), (4, 2), (7, 2)],
+    [(2, 2), (6, 2), (2, 4), (6, 4)],
+    [(3, 2), (9, 2), (2, 3), (7, 3)],
+    [(2, 1), (3, 2), (8, 2), (2, 4), (7, 5)],
+    [(2, 1), (5, 2), (10, 2), (5, 4), (10, 4), (2, 5)],
+    [(2, 1), (6, 2), (10, 2), (2, 4), (5, 5), (9, 5), (11, 5)],
+    [(1, 1), (12, 1), (4, 2), (8, 2), (2, 4), (3, 5), (12, 5), (7, 6)],
+]
+MUNDOS = {"Primavera": 0, "Verano": 1, "Otono": 2, "Invierno": 3}
 
 
 def tipo(filas, x, y):
@@ -184,8 +197,10 @@ def minimo(filas, limite=250000):
 def niveles():
     texto = LEVELS.read_text()
     assert 'nombre = "Verano"' in texto and 'verano = true' in texto, "Verano no está registrado"
-    patron = r'new LevelData \{ nombre = "([^"]+)", cubos = (\d+), mundo = (\d+), filas = new\[\] \{(.*?)\}\}'
-    return [(nombre, int(cubos), int(mundo), re.findall(r'"([.#AM]+)"', filas)) for nombre, cubos, mundo, filas in re.findall(patron, texto, re.S)]
+    assert 'nombre = "Invierno"' in texto and 'invierno = true' in texto, "Invierno no está registrado"
+    patron = r'new LevelData \{ nombre = "([^"]+)", cubos = (\d+), mundo = (Primavera|Verano|Otono|Invierno|\d+), filas = new\[\] \{(.*?)\}\}'
+    return [(nombre, int(cubos), MUNDOS[mundo] if mundo in MUNDOS else int(mundo), re.findall(r'"([.#AM]+)"', filas))
+            for nombre, cubos, mundo, filas in re.findall(patron, texto, re.S)]
 
 
 def comprobar(condicion, mensaje):
@@ -195,10 +210,20 @@ def comprobar(condicion, mensaje):
 
 def estaticas():
     todos = niveles()
-    comprobar(len(todos) == 40, f"Se esperaban 40 niveles, hay {len(todos)}")
-    comprobar([sum(l[2] == m for l in todos) for m in range(3)] == [20, 10, 10], "Conteo de mundos")
-    verano = [l for l in todos if l[2] == 2]
-    comprobar([l[1] for l in verano] == [2, 2, 3, 4, 4, 4, 5, 6, 6, 8], "Progresión de cubos")
+    comprobar(len(todos) == 50, f"Se esperaban 50 niveles, hay {len(todos)}")
+    comprobar([sum(l[2] == m for l in todos) for m in range(4)] == [20, 10, 10, 10], "Conteo de mundos")
+    comprobar([l[2] for l in todos] == [0] * 20 + [1] * 10 + [2] * 10 + [3] * 10, "Orden Primavera → Verano → Otoño → Invierno")
+    comprobar(all(len(set(map(len, l[3]))) == 1 and all(c in '.#AM' for f in l[3] for c in f) for l in todos), "Mapas rectangulares y símbolos válidos")
+    texto = LEVELS.read_text()
+    comprobar(re.findall(r'new MundoData \{ nombre = "([^"]+)"', texto) == ["Primavera", "Verano", "Otoño", "Invierno"], "Orden del selector y los datos de mundos")
+    verano = [l for l in todos if l[2] == MUNDOS["Verano"]]
+    otono = [l for l in todos if l[2] == MUNDOS["Otono"]]
+    invierno = [l for l in todos if l[2] == MUNDOS["Invierno"]]
+    comprobar([l[1] for l in verano] == [2, 2, 3, 4, 4, 4, 5, 6, 6, 8], "Progresión de cubos de verano")
+    comprobar([l[1] for l in invierno] == [2, 2, 3, 3, 4, 4, 5, 6, 7, 8], "Progresión de cubos de invierno")
+    comprobar(all(any('M' in fila for fila in l[3]) for l in otono), "Otoño conserva los muros")
+    comprobar(all(not any('M' in fila for fila in l[3]) for l in verano), "Verano no tiene muros bloqueantes")
+    comprobar(all(not any(c in 'AM' for fila in l[3] for c in fila) for l in invierno), "Invierno no tiene tierra árida ni muros")
     comprobar(fuentes([".A."], 1, 0, [(1, 0)]) == 1, "El cubo propio cuenta una vez")
     comprobar(not solucion([".A."], [(1, 0)]), "Un cubo propio no moja la tierra árida")
     comprobar(not solucion([".A."], [(0, 0), (0, 0)]), "El mismo cubo no cuenta dos veces")
@@ -219,7 +244,13 @@ def estaticas():
         comprobar(len(testigos) == cubos and solucion(filas, testigos), f"{nombre}: solución inválida")
         resultado = minimo(filas)
         comprobar(resultado == cubos, f"{nombre}: mínimo {resultado}, esperado {cubos}")
-    print("VERANO ESTÁTICO OK: 10 niveles, soluciones y mínimos; 2 cubos distintos; muros y tierra normal.", flush=True)
+    for (nombre, cubos, _, filas), testigos in zip(invierno, SOLUCIONES_INVIERNO):
+        comprobar(len(set(map(len, filas))) == 1, f"{nombre}: filas de distinto tamaño")
+        comprobar(len(testigos) == cubos and solucion(filas, testigos), f"{nombre}: solución inválida")
+        resultado = minimo(filas)
+        comprobar(resultado == cubos, f"{nombre}: mínimo {resultado}, esperado {cubos}")
+    comprobar(alcanza([".#."], (0, 0), (2, 0)), "Las rocas normales no bloquean el agua")
+    print("MUNDOS ESTÁTICO OK: 50 niveles; verano sin muros, 2 cubos distintos; invierno sin árida ni muros, soluciones y mínimos.", flush=True)
 
 
 def contenido(path):
@@ -245,20 +276,20 @@ def ejecutable(build, timeout, logs):
     env["XDG_CONFIG_HOME"] = str(home / ".config")
     print(f"Log de la prueba: {log}", flush=True)
     with salida.open("w") as out:
-        proceso = subprocess.Popen([str(juego), "-batchmode", "-nographics", "-logFile", str(log), "-verano-test"],
+        proceso = subprocess.Popen([str(juego), "-batchmode", "-nographics", "-logFile", str(log), "-mundos-test"],
                                    cwd=juego.parent, stdout=out, stderr=subprocess.STDOUT, env=env)
     try:
         limite = time.monotonic() + timeout
         while time.monotonic() < limite:
             texto = contenido(log) + contenido(salida)
-            if "VERANO_TEST_FAIL" in texto:
-                raise RuntimeError(next(linea for linea in texto.splitlines() if "VERANO_TEST_FAIL" in linea))
-            if "VERANO_TEST_OK 10" in texto:
+            if "MUNDOS_TEST_FAIL" in texto:
+                raise RuntimeError(next(linea for linea in texto.splitlines() if "MUNDOS_TEST_FAIL" in linea))
+            if "MUNDOS_TEST_OK 50" in texto:
                 try:
                     proceso.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     pass
-                print("VERANO UNITY OK: reglas, tablero, deshacer, victoria, 10 niveles y supervivencia.", flush=True)
+                print("MUNDOS UNITY OK: orden y guardado; 20 niveles de verano/invierno resueltos; hielo, reinicio y supervivencia.", flush=True)
                 return
             if proceso.poll() is not None:
                 raise RuntimeError(f"El ejecutable terminó sin resultado (código {proceso.returncode})")
@@ -293,7 +324,7 @@ def main():
             ejecutable(args.player, args.timeout, args.logs)
         return 0
     except Exception as error:
-        print(f"VERANO ERROR: {error}", file=sys.stderr)
+        print(f"MUNDOS ERROR: {error}", file=sys.stderr)
         return 1
 
 

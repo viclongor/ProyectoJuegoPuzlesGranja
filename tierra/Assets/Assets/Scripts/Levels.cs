@@ -14,6 +14,7 @@ public class MundoData
     public string descripcion;
     public bool otono;
     public bool verano;
+    public bool invierno;
 }
 
 public class LevelData
@@ -26,12 +27,23 @@ public class LevelData
 
 public static class Levels
 {
+    public const int Primavera = 0, Verano = 1, Otono = 2, Invierno = 3;
+
     public static readonly MundoData[] Mundos =
     {
-        new MundoData { nombre = "Primavera", descripcion = "Moja la tierra y haz crecer el trigo", otono = false },
-        new MundoData { nombre = "Otoño", descripcion = "Nuevas piedras muro: cortan el paso del agua", otono = true },
+        new MundoData { nombre = "Primavera", descripcion = "Moja la tierra y haz crecer el trigo" },
         new MundoData { nombre = "Verano", descripcion = "Tierra árida: necesita agua de dos cubos distintos", verano = true },
+        new MundoData { nombre = "Otoño", descripcion = "Piedras muro: cortan el paso del agua", otono = true },
+        new MundoData { nombre = "Invierno", descripcion = "El agua se congela: los cubos no se pueden recoger", invierno = true },
     };
+
+    // El guardado anterior tenía Otoño en 20–29 y Verano en 30–39.
+    public static int IndiceDesdeOrdenAnterior(int indice)
+    {
+        if (indice >= 20 && indice < 30) return indice + 10;
+        if (indice >= 30 && indice < 40) return indice - 10;
+        return indice;
+    }
 
     public static int PrimerNivel(int mundo)
     {
@@ -55,7 +67,7 @@ public static class Levels
     {
         // ===================== MUNDO 1 =====================
         // 7x6 · 2 solución(es) óptima(s)
-        new LevelData { nombre = "Primer riego", cubos = 2, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Primer riego", cubos = 2, mundo = Primavera, filas = new[] {
             "##.#..#",
             ".##.###",
             ".##...#",
@@ -64,7 +76,7 @@ public static class Levels
             "....###",
         }},
         // 7x6 · 3 solución(es) óptima(s)
-        new LevelData { nombre = "Muro de piedra", cubos = 3, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Muro de piedra", cubos = 3, mundo = Primavera, filas = new[] {
             "#..###.",
             "#.....#",
             "#.#....",
@@ -73,7 +85,7 @@ public static class Levels
             "#..#..#",
         }},
         // 7x6 · 4 solución(es) óptima(s)
-        new LevelData { nombre = "Pasillos", cubos = 3, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Pasillos", cubos = 3, mundo = Primavera, filas = new[] {
             "#..#.#.",
             "#...#..",
             ".####..",
@@ -82,7 +94,7 @@ public static class Levels
             "#.....#",
         }},
         // 9x7 · 8 solución(es) óptima(s)
-        new LevelData { nombre = "Terrazas", cubos = 4, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Terrazas", cubos = 4, mundo = Primavera, filas = new[] {
             "#..##.#..",
             "########.",
             "..######.",
@@ -92,7 +104,7 @@ public static class Levels
             "#..##....",
         }},
         // 10x8 · 2 solución(es) óptima(s)
-        new LevelData { nombre = "El desfiladero", cubos = 4, mundo = 0, filas = new[] {
+        new LevelData { nombre = "El desfiladero", cubos = 4, mundo = Primavera, filas = new[] {
             "..#....#..",
             "##.#......",
             "..#.######",
@@ -103,7 +115,7 @@ public static class Levels
             "#.#..#....",
         }},
         // 10x8 · 3 solución(es) óptima(s)
-        new LevelData { nombre = "Campo partido", cubos = 4, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Campo partido", cubos = 4, mundo = Primavera, filas = new[] {
             "#...#..##.",
             "##.##....#",
             ".#.#####..",
@@ -114,7 +126,7 @@ public static class Levels
             "...#.#....",
         }},
         // 10x8 · 1 solución(es) óptima(s)
-        new LevelData { nombre = "Una sola forma", cubos = 4, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Una sola forma", cubos = 4, mundo = Primavera, filas = new[] {
             "..#.#....#",
             "..##..##..",
             ".#.....#..",
@@ -125,7 +137,7 @@ public static class Levels
             "#.###.....",
         }},
         // 11x8 · 8 solución(es) óptima(s)
-        new LevelData { nombre = "Pedregal", cubos = 5, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Pedregal", cubos = 5, mundo = Primavera, filas = new[] {
             "#...##.####",
             "#.#..#..#.#",
             "#..#...##..",
@@ -136,7 +148,7 @@ public static class Levels
             "..###.#.#.#",
         }},
         // 12x9 · 30 solución(es) óptima(s)
-        new LevelData { nombre = "La trampa del centro", cubos = 5, mundo = 0, filas = new[] {
+        new LevelData { nombre = "La trampa del centro", cubos = 5, mundo = Primavera, filas = new[] {
             ".###.##....#",
             ".#..###...#.",
             "....##..#...",
@@ -148,7 +160,7 @@ public static class Levels
             "#.#.###...##",
         }},
         // 13x10 · 3 solución(es) óptima(s)
-        new LevelData { nombre = "Bancales", cubos = 6, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Bancales", cubos = 6, mundo = Primavera, filas = new[] {
             "..#...#......",
             "####....#.##.",
             "##.#.#.#..#.#",
@@ -161,7 +173,7 @@ public static class Levels
             ".##.##......#",
         }},
         // 13x10 · 2 solución(es) óptima(s)
-        new LevelData { nombre = "Grietas", cubos = 6, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Grietas", cubos = 6, mundo = Primavera, filas = new[] {
             "##.#..#..###.",
             "...###..#.#..",
             "#...#...#.##.",
@@ -174,7 +186,7 @@ public static class Levels
             "...##...##.#.",
         }},
         // 14x10 · 2 solución(es) óptima(s)
-        new LevelData { nombre = "Las murallas", cubos = 7, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Las murallas", cubos = 7, mundo = Primavera, filas = new[] {
             "..#..#........",
             "##########..##",
             ".#.##......##.",
@@ -187,7 +199,7 @@ public static class Levels
             ".#.....#......",
         }},
         // 14x10 · 1 solución(es) óptima(s)
-        new LevelData { nombre = "Precisión", cubos = 6, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Precisión", cubos = 6, mundo = Primavera, filas = new[] {
             "##..#..##....#",
             ".#.#......#.#.",
             "..##...#.#..##",
@@ -200,7 +212,7 @@ public static class Levels
             "#.#..#...#....",
         }},
         // 14x10 · 1 solución(es) óptima(s)
-        new LevelData { nombre = "La llanura", cubos = 6, mundo = 0, filas = new[] {
+        new LevelData { nombre = "La llanura", cubos = 6, mundo = Primavera, filas = new[] {
             "####..#....#..",
             ".....#.#..#...",
             "###.......#.#.",
@@ -213,7 +225,7 @@ public static class Levels
             ".#....#....#..",
         }},
         // 16x12 · 31 solución(es) óptima(s)
-        new LevelData { nombre = "Gran meseta", cubos = 9, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Gran meseta", cubos = 9, mundo = Primavera, filas = new[] {
             "#.......#.#.#.#.",
             "#..#....##....##",
             "..####....#...##",
@@ -228,7 +240,7 @@ public static class Levels
             ".....#..##.#....",
         }},
         // 15x11 · 2 solución(es) óptima(s)
-        new LevelData { nombre = "Grandes campos", cubos = 9, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Grandes campos", cubos = 9, mundo = Primavera, filas = new[] {
             "##.#..#.#...#..",
             "#.....#......#.",
             "..#...#.....##.",
@@ -242,7 +254,7 @@ public static class Levels
             "##.#.....#.#.#.",
         }},
         // 14x12 · 48 solución(es) óptima(s)
-        new LevelData { nombre = "Laberinto de piedra", cubos = 9, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Laberinto de piedra", cubos = 9, mundo = Primavera, filas = new[] {
             ".#..#.....#.##",
             ".#.#.#.##.#...",
             "#####........#",
@@ -257,7 +269,7 @@ public static class Levels
             "###.......#...",
         }},
         // 15x12 · 42 solución(es) óptima(s)
-        new LevelData { nombre = "El gran pedregal", cubos = 9, mundo = 0, filas = new[] {
+        new LevelData { nombre = "El gran pedregal", cubos = 9, mundo = Primavera, filas = new[] {
             ".#.#...##.####.",
             "#..#..#.##.....",
             "..##....#.....#",
@@ -272,7 +284,7 @@ public static class Levels
             "...###....#....",
         }},
         // 15x12 · 18 solución(es) óptima(s)
-        new LevelData { nombre = "Campos lejanos", cubos = 9, mundo = 0, filas = new[] {
+        new LevelData { nombre = "Campos lejanos", cubos = 9, mundo = Primavera, filas = new[] {
             "..#..#.....##.#",
             "......###...#.#",
             "...#.#..#......",
@@ -287,7 +299,7 @@ public static class Levels
             "##......#..#.#.",
         }},
         // 15x13 · 4 solución(es) óptima(s)
-        new LevelData { nombre = "La cosecha final", cubos = 9, mundo = 0, filas = new[] {
+        new LevelData { nombre = "La cosecha final", cubos = 9, mundo = Primavera, filas = new[] {
             "#...#...##.....",
             ".###.##....#..#",
             "#.#.#..#....#..",
@@ -302,9 +314,94 @@ public static class Levels
             "......###....##",
             "....#.#..###.#.",
         }},
-        // ===================== MUNDO 2 =====================
+        // ===================== MUNDO 2 · VERANO =====================
+        // 5x3 · un cubo basta para la tierra normal, pero no para la árida
+        new LevelData { nombre = "Un cubo no basta", cubos = 2, mundo = Verano, filas = new[] {
+            "#...#",
+            "..A..",
+            "#...#",
+        }},
+        // 7x5 · cuatro tierras áridas en el cruce de los dos alcances
+        new LevelData { nombre = "Doble riego", cubos = 2, mundo = Verano, filas = new[] {
+            "##...##",
+            "..A.A..",
+            "...#...",
+            "..A.A..",
+            "##...##",
+        }},
+        // 9x5 · cruces de charcos
+        new LevelData { nombre = "Cruce de charcos", cubos = 3, mundo = Verano, filas = new[] {
+            "#...#...#",
+            "..A...A..",
+            "...#.#...",
+            "..A...A..",
+            "#...#...#",
+        }},
+        // 13x5 · repartir el agua a lo largo del campo
+        new LevelData { nombre = "Bajo el sol", cubos = 4, mundo = Verano, filas = new[] {
+            "#...#...#...#",
+            "..A...A...A..",
+            "...#.#...#...",
+            "..A...A...A..",
+            "#...#...#...#",
+        }},
+        // 7x5 · tierras áridas en los extremos
+        new LevelData { nombre = "Suelo agrietado", cubos = 4, mundo = Verano, filas = new[] {
+            "#..A..#",
+            "..#.#..",
+            "A.#.#.A",
+            "..#.#..",
+            "#..A..#",
+        }},
+        // 9x5 · rocas sin bloqueo y una tierra árida aislada en la esquina
+        new LevelData { nombre = "La acequia", cubos = 4, mundo = Verano, filas = new[] {
+            "A...#...#",
+            "..A...A..",
+            "...#.#...",
+            "..A...A..",
+            "#...#...#",
+        }},
+        // 9x7 · cinco tierras áridas repartidas
+        new LevelData { nombre = "Oasis", cubos = 5, mundo = Verano, filas = new[] {
+            "#...#...#",
+            "..A...A..",
+            "...#.#...",
+            "##..A..##",
+            "...#.#...",
+            "..A...A..",
+            "#...#...#",
+        }},
+        // 9x7 · rocas sin bloqueo y una tierra árida aislada en la esquina
+        new LevelData { nombre = "Sombras del mediodía", cubos = 6, mundo = Verano, filas = new[] {
+            "A...#...#",
+            "..A...A..",
+            "...#.#...",
+            "##..A..##",
+            "...#.#...",
+            "..A...A..",
+            "#...#...#",
+        }},
+        // 13x5 · tierras áridas en dos extremos del campo
+        new LevelData { nombre = "Campos sedientos", cubos = 6, mundo = Verano, filas = new[] {
+            "#..A..#..A..#",
+            "..###...###..",
+            "A.#.#.A.#.#.A",
+            "..###...###..",
+            "#..A..#..A..#",
+        }},
+        // 13x7 · último desafío de verano con rocas y tierra árida
+        new LevelData { nombre = "Girasoles al sol", cubos = 8, mundo = Verano, filas = new[] {
+            "#...#...#...#",
+            "..A...A...A..",
+            "...#.#...#...",
+            "##..A..#..A##",
+            "...#.#...#...",
+            "..A...A...A..",
+            "#...#...#...#",
+        }},
+        // ===================== MUNDO 3 · OTOÑO =====================
         // 6x5 · 1 solución(es) óptima(s)
-        new LevelData { nombre = "Hojas caídas", cubos = 3, mundo = 1, filas = new[] {
+        new LevelData { nombre = "Hojas caídas", cubos = 3, mundo = Otono, filas = new[] {
             "#..#..",
             "...##.",
             ".....#",
@@ -312,7 +409,7 @@ public static class Levels
             "...##.",
         }},
         // 7x6 · 1 solución(es) óptima(s)
-        new LevelData { nombre = "El primer muro", cubos = 3, mundo = 1, filas = new[] {
+        new LevelData { nombre = "El primer muro", cubos = 3, mundo = Otono, filas = new[] {
             "..##.#M",
             "#.M..#.",
             ".......",
@@ -321,7 +418,7 @@ public static class Levels
             "##..#..",
         }},
         // 8x6 · 6 solución(es) óptima(s)
-        new LevelData { nombre = "Tapias", cubos = 4, mundo = 1, filas = new[] {
+        new LevelData { nombre = "Tapias", cubos = 4, mundo = Otono, filas = new[] {
             "###..#..",
             "#.......",
             ".#...#..",
@@ -330,7 +427,7 @@ public static class Levels
             "....M.M.",
         }},
         // 9x7 · 1 solución(es) óptima(s)
-        new LevelData { nombre = "Senderos de otoño", cubos = 5, mundo = 1, filas = new[] {
+        new LevelData { nombre = "Senderos de otoño", cubos = 5, mundo = Otono, filas = new[] {
             "...##..M.",
             ".......M#",
             "......#M.",
@@ -340,7 +437,7 @@ public static class Levels
             "#..#....M",
         }},
         // 10x8 · 1 solución(es) óptima(s)
-        new LevelData { nombre = "El cercado", cubos = 5, mundo = 1, filas = new[] {
+        new LevelData { nombre = "El cercado", cubos = 5, mundo = Otono, filas = new[] {
             "...##.....",
             "...#..#MMM",
             "..#.......",
@@ -351,7 +448,7 @@ public static class Levels
             "....#.....",
         }},
         // 10x8 · 1 solución(es) óptima(s)
-        new LevelData { nombre = "Muros cruzados", cubos = 5, mundo = 1, filas = new[] {
+        new LevelData { nombre = "Muros cruzados", cubos = 5, mundo = Otono, filas = new[] {
             ".....#....",
             ".MM##..#..",
             "..#...M.##",
@@ -362,7 +459,7 @@ public static class Levels
             ".#........",
         }},
         // 11x8 · 18 solución(es) óptima(s)
-        new LevelData { nombre = "Bosque de piedra", cubos = 6, mundo = 1, filas = new[] {
+        new LevelData { nombre = "Bosque de piedra", cubos = 6, mundo = Otono, filas = new[] {
             ".......##.#",
             "#.#........",
             "..#....#...",
@@ -373,7 +470,7 @@ public static class Levels
             ".......#MMM",
         }},
         // 12x9 · 36 solución(es) óptima(s)
-        new LevelData { nombre = "La vendimia", cubos = 7, mundo = 1, filas = new[] {
+        new LevelData { nombre = "La vendimia", cubos = 7, mundo = Otono, filas = new[] {
             ".....#.#....",
             "..#...M..#..",
             "#.....#.....",
@@ -385,7 +482,7 @@ public static class Levels
             "..#....#....",
         }},
         // 13x10 · 3 solución(es) óptima(s)
-        new LevelData { nombre = "Niebla de octubre", cubos = 7, mundo = 1, filas = new[] {
+        new LevelData { nombre = "Niebla de octubre", cubos = 7, mundo = Otono, filas = new[] {
             ".#...........",
             ".......MM..#.",
             "...#...##.#..",
@@ -398,7 +495,7 @@ public static class Levels
             "....MM..#.#.#",
         }},
         // 14x10 · 7 solución(es) óptima(s)
-        new LevelData { nombre = "La gran calabaza", cubos = 7, mundo = 1, filas = new[] {
+        new LevelData { nombre = "La gran calabaza", cubos = 7, mundo = Otono, filas = new[] {
             "..............",
             "..#..##.M.##..",
             "..##....M...MM",
@@ -410,90 +507,97 @@ public static class Levels
             "......#......#",
             ".#.#..#..#..M.",
         }},
-        // ===================== MUNDO 3 · VERANO =====================
-        // 5x3 · un cubo basta para la tierra normal, pero no para la árida
-        new LevelData { nombre = "Un cubo no basta", cubos = 2, mundo = 2, filas = new[] {
-            "#...#",
-            "..A..",
-            "#...#",
-        }},
-        // 7x5 · cuatro tierras áridas en el cruce de los dos alcances
-        new LevelData { nombre = "Doble riego", cubos = 2, mundo = 2, filas = new[] {
-            "##...##",
-            "..A.A..",
+        // ===================== MUNDO 4 · INVIERNO =====================
+        // 7x3 · dos zonas: los cubos se quedan donde se ponen
+        new LevelData { nombre = "Primera escarcha", cubos = 2, mundo = Invierno, filas = new[] {
+            "#..#..#",
             "...#...",
-            "..A.A..",
-            "##...##",
+            "#..#..#",
         }},
-        // 9x5 · cruces de charcos
-        new LevelData { nombre = "Cruce de charcos", cubos = 3, mundo = 2, filas = new[] {
-            "#...#...#",
-            "..A...A..",
-            "...#.#...",
-            "..A...A..",
-            "#...#...#",
-        }},
-        // 13x5 · repartir el agua a lo largo del campo
-        new LevelData { nombre = "Bajo el sol", cubos = 4, mundo = 2, filas = new[] {
-            "#...#...#...#",
-            "..A...A...A..",
-            "...#.#...#...",
-            "..A...A...A..",
-            "#...#...#...#",
-        }},
-        // 7x5 · tierras áridas en los extremos
-        new LevelData { nombre = "Suelo agrietado", cubos = 4, mundo = 2, filas = new[] {
-            "#..A..#",
+        // 7x5 · charcos separados por rocas que no cortan el agua
+        new LevelData { nombre = "Charcos de hielo", cubos = 2, mundo = Invierno, filas = new[] {
+            "...#...",
             "..#.#..",
-            "A.#.#.A",
+            "...#...",
             "..#.#..",
-            "#..A..#",
+            "...#...",
         }},
-        // 9x5 · los muros también cortan el segundo riego
-        new LevelData { nombre = "La acequia", cubos = 4, mundo = 2, filas = new[] {
-            "#...#...#",
-            "..A...A..",
-            "...M.M...",
-            "..A...A..",
-            "#...#...#",
+        // 9x5 · elegir el centro de cada alcance
+        new LevelData { nombre = "Huellas en la nieve", cubos = 3, mundo = Invierno, filas = new[] {
+            "...#.#.#.",
+            "...#..#.#",
+            ".##.#..##",
+            "#.......#",
+            ".#....###",
         }},
-        // 9x7 · cinco tierras áridas repartidas
-        new LevelData { nombre = "Oasis", cubos = 5, mundo = 2, filas = new[] {
+        // 10x5 · un campo largo con rocas dispersas
+        new LevelData { nombre = "Río helado", cubos = 3, mundo = Invierno, filas = new[] {
+            ".##...#...",
+            ".##......#",
+            "#.#...#...",
+            "....#.....",
+            ".....#.#..",
+        }},
+        // 9x7 · los cuatro cruces de hielo
+        new LevelData { nombre = "Cristales", cubos = 4, mundo = Invierno, filas = new[] {
             "#...#...#",
-            "..A...A..",
+            "..#...#..",
             "...#.#...",
-            "##..A..##",
+            "##.....##",
             "...#.#...",
-            "..A...A..",
+            "..#...#..",
             "#...#...#",
         }},
-        // 9x7 · muros que separan los cruces
-        new LevelData { nombre = "Sombras del mediodía", cubos = 6, mundo = 2, filas = new[] {
-            "#...#...#",
-            "..A...A..",
-            "...M.M...",
-            "##..A..##",
-            "...M.M...",
-            "..A...A..",
-            "#...#...#",
+        // 11x6 · planificar antes de congelar los cubos
+        new LevelData { nombre = "Camino de escarcha", cubos = 4, mundo = Invierno, filas = new[] {
+            "#..##.#..#.",
+            "..#...#....",
+            ".....##....",
+            "..........#",
+            "........#.#",
+            ".##.##...##",
         }},
-        // 13x5 · tierras áridas en dos extremos del campo
-        new LevelData { nombre = "Campos sedientos", cubos = 6, mundo = 2, filas = new[] {
-            "#..A..#..A..#",
-            "..###...###..",
-            "A.#.#.A.#.#.A",
-            "..###...###..",
-            "#..A..#..A..#",
+        // 11x7 · el lago deja varios rincones que cubrir
+        new LevelData { nombre = "Lago congelado", cubos = 5, mundo = Invierno, filas = new[] {
+            ".##...#....",
+            "##.......##",
+            "..#........",
+            "#..........",
+            ".......#...",
+            "..........#",
+            ".##.##.##.#",
         }},
-        // 13x7 · último desafío con rocas y muros
-        new LevelData { nombre = "Girasoles al sol", cubos = 8, mundo = 2, filas = new[] {
-            "#...#...#...#",
-            "..A...A...A..",
-            "...M.M...M...",
-            "##..A..#..A##",
-            "...M.M...M...",
-            "..A...A...A..",
-            "#...#...#...#",
+        // 13x7 · repartirse el agua sin poder corregir las posiciones
+        new LevelData { nombre = "Ventisca", cubos = 6, mundo = Invierno, filas = new[] {
+            "......#.#..#.",
+            ".#.........#.",
+            ".#.....#....#",
+            "..#..........",
+            ".##...#......",
+            "............#",
+            "..###.###..#.",
+        }},
+        // 14x8 · rocas dispersas y una cobertura de siete cubos
+        new LevelData { nombre = "Nieve profunda", cubos = 7, mundo = Invierno, filas = new[] {
+            ".#.##..#.#...#",
+            ".............#",
+            "#.#..........#",
+            "..............",
+            "......#.#..#.#",
+            "####..#...#..#",
+            ".###...#...###",
+            "###..#.#.#..#.",
+        }},
+        // 15x8 · el último desafío del invierno
+        new LevelData { nombre = "El último copo", cubos = 8, mundo = Invierno, filas = new[] {
+            ".##....##.#.#.#",
+            "..#...#.#.....#",
+            "####.....#.###.",
+            "...............",
+            "#..#....#.....#",
+            ".##.#..#...#.#.",
+            "#.##....##....#",
+            "#..#.#..#.#..#.",
         }},
     };
 }

@@ -131,10 +131,10 @@ public class CasillaVista : MonoBehaviour
 
     void MostrarAgua()
     {
-        aguaVisible = true;
+        aguaVisible = !Tema.Invierno;
         coverT.localPosition = Vector3.zero;
         coverR.sortingOrder = OrdenAgua;
-        coverR.sprite = SpriteFactory.Agua[0];
+        coverR.sprite = Tema.Invierno ? SpriteFactory.Hielo : SpriteFactory.Agua[0];
     }
 
     void MostrarCultivo(Sprite s)
@@ -273,7 +273,11 @@ public class CasillaVista : MonoBehaviour
         // vierte el agua y el cubo se va
         MostrarAgua();
         coverT.localScale = Vector3.zero;
-        if (Fx.I != null) Fx.I.Salpicadura(transform.position);
+        if (Fx.I != null)
+        {
+            if (Tema.Invierno) Fx.I.Congelar(transform.position);
+            else Fx.I.Salpicadura(transform.position);
+        }
         Vector3 salida = fin + new Vector3(0.6f, 0.9f, 0f);
         for (float t = 0f; t < 1f; t += Time.deltaTime / 0.4f)
         {
@@ -417,7 +421,11 @@ public class CasillaVista : MonoBehaviour
         if (Fx.I != null)
         {
             if (Mostrada == Cobertura.Cultivo) Fx.I.Chispas(transform.position + Vector3.up * 0.3f, 2, new Color(1f, 0.9f, 0.4f));
-            else if (Mostrada == Cobertura.Agua) Fx.I.Salpicadura(transform.position, 5);
+            else if (Mostrada == Cobertura.Agua)
+            {
+                if (Tema.Invierno) Fx.I.Congelar(transform.position);
+                else Fx.I.Salpicadura(transform.position, 5);
+            }
         }
         for (float t = 0f; t < 1f; t += Time.deltaTime / 0.45f)
         {

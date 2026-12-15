@@ -9,9 +9,9 @@ public enum ModoJuego { Normal, Supervivencia }
 //  - Coloca cubos de agua (limitados) sobre la tierra.
 //  - Cada cubo moja la tierra que tiene alrededor (hasta RadioAgua casillas).
 //  - Las rocas no se pueden mojar.
-//  - Mundo 2 (otoño): las piedras muro tampoco, y además cortan el agua: la tierra que queda
-//    detrás de ellas en línea recta desde el cubo no se moja.
-//  - Mundo 3 (verano): la tierra árida necesita dos cubos distintos que lleguen a ella.
+//  - Mundo 2 (verano): la tierra árida necesita dos cubos distintos que lleguen a ella.
+//  - Mundo 3 (otoño): las piedras muro tampoco se mojan y cortan el agua en línea recta.
+//  - Mundo 4 (invierno): los cubos se congelan al colocarlos y no se pueden recoger ni deshacer.
 //  - Objetivo: mojar todo el terreno fértil. Entonces los cultivos crecen solos y se gana.
 //
 // No hace falta configurar nada: el GameManager se crea solo al pulsar Play.
@@ -26,6 +26,7 @@ public class GameManager : MonoBehaviour
     public const string ClaveNivel = "PuzleCultivos_Nivel";
     public const string ClaveMax = "PuzleCultivos_Max";
     public const string ClaveHecho = "PuzleCultivos_Hecho_";
+    const string ClaveOrdenMundos = "PuzleCultivos_OrdenMundos";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
@@ -46,9 +47,10 @@ public class GameManager : MonoBehaviour
     public int Mojadas { get; private set; }
     public bool Ganado { get; private set; }
     public bool Listo { get; private set; }
-    public bool PuedeDeshacer { get { return historial.Count > 0; } }
+    public bool PuedeDeshacer { get { return !CubosCongelados && historial.Count > 0; } }
     public bool HayAguaColocada { get { return CubosRestantes < CubosTotales; } }
-    public int MundoActual { get { return datos != null ? datos.mundo : 0; } }
+    public int MundoActual { get { return datos != null ? datos.mundo : Levels.Primavera; } }
+    public bool CubosCongelados { get { return MundoActual == Levels.Invierno; } }
     public ModoJuego Modo { get; private set; }
     public bool Bloqueado { get; set; }          // la supervivencia bloquea el tablero fuera de tiempo
     public LevelData DatosActuales { get { return datos; } }
@@ -101,6 +103,7 @@ public class GameManager : MonoBehaviour
         ui.sup = sup;
         ui.AbrirMenu();   // el juego empieza en el menú principal
 
+        MigrarProgreso();
         CargarNivel(Mathf.Clamp(PlayerPrefs.GetInt(ClaveNivel, 0), 0, Levels.Todos.Length - 1));
         Listo = true;
         PruebaVerano.Iniciar(this);
@@ -155,6 +158,7 @@ public class GameManager : MonoBehaviour
         semillaFondo = semilla;
         Tema.Otono = Levels.Mundos[datos.mundo].otono;
         Tema.Verano = Levels.Mundos[datos.mundo].verano;
+        Tema.Invierno = Levels.Mundos[datos.mundo].invierno;
         if (cam != null) cam.backgroundColor = Tema.FondoCamara;
         alto = datos.filas.Length;
         ancho = 0;
@@ -261,13 +265,13 @@ public class GameManager : MonoBehaviour
             Reposicionar();
         }
 
-        // pulsación larga = quitar
+        // pulsación larga = quitar (en invierno se informa de que el cubo está congelado)
         if (pulsando && !largoHecho && celdaActual == celdaInicio && Dentro(celdaInicio)
-            && coberturas[celdaInicio.x, celdaInicio.y] != Cobertura.Nada
+            && coberturas[celdaInicio.x, celdaInicio.y] == Cobertura.Agua
             && Time.time - tInicio > TiempoPulsacionLarga)
         {
             largoHecho = true;
-            Vibrar();
+            if (!CubosCongelados) Vibrar();
             Quitar(celdaInicio.x, celdaInicio.y);
         }
 
@@ -309,7 +313,7 @@ public class GameManager : MonoBehaviour
 
         float progresoLargo = 0f;
         if (pulsando && !largoHecho && celdaActual == celdaInicio && Dentro(celdaInicio)
-            && coberturas[celdaInicio.x, celdaInicio.y] != Cobertura.Nada)
+            && coberturas[celdaInicio.x, celdaInicio.y] == Cobertura.Agua && !CubosCongelados)
             progresoLargo = Mathf.Clamp01((Time.time - tInicio - 0.12f) / (TiempoPulsacionLarga - 0.12f));
 
         for (int x = 0; x < ancho; x++)
@@ -434,15 +438,15 @@ public class GameManager : MonoBehaviour
 
         if (tipos[x, y] == TipoCasilla.Roca) { Error(x, y, "Las rocas no se pueden mojar"); return; }
         if (tipos[x, y] == TipoCasilla.Muro) { Error(x, y, "Las piedras muro no se mojan: cortan el agua"); return; }
-        if (coberturas[x, y] == Cobertura.Agua) { Quitar(x, y); return; }   // tocar un cubo puesto = recogerlo
+        if (coberturas[x, y] == Cobertura.Agua) { Quitar(x, y); return; }   // tocar un cubo puesto = recogerlo (salvo en invierno)
         if (CubosRestantes <= 0)
         {
-            Error(x, y, "¡Sin cubos! Toca uno puesto para moverlo");
+            Error(x, y, CubosCongelados ? "¡Sin cubos! El hielo no se mueve; reinicia para probar otra vez" : "¡Sin cubos! Toca uno puesto para moverlo");
             ui.PulsoCubos(true);
             return;
         }
 
-        Guardar();
+        if (!CubosCongelados) Guardar();
         coberturas[x, y] = Cobertura.Agua;
         CubosRestantes--;
         vistas[x, y].PonerAgua();
@@ -458,6 +462,7 @@ public class GameManager : MonoBehaviour
     void Quitar(int x, int y)
     {
         if (!Dentro(x, y) || Ganado || Bloqueado || coberturas[x, y] != Cobertura.Agua) return;
+        if (CubosCongelados) { Error(x, y, "El agua está congelada: no puedes recoger este cubo"); return; }
         Guardar();
         coberturas[x, y] = Cobertura.Nada;
         CubosRestantes++;
@@ -539,6 +544,7 @@ public class GameManager : MonoBehaviour
     public void Deshacer()
     {
         if (Bloqueado || (Modo == ModoJuego.Supervivencia && Ganado)) return;
+        if (CubosCongelados) { ui.Mostrar("El hielo no se puede deshacer: reinicia el nivel para empezar de nuevo"); return; }
         if (historial.Count == 0) { ui.Mostrar("Nada que deshacer"); return; }
         StopAllCoroutines();
         var s = historial.Pop();
@@ -569,6 +575,35 @@ public class GameManager : MonoBehaviour
         else CargarNivel(sig);
     }
 
-    public bool NivelDesbloqueado(int i) { return i <= PlayerPrefs.GetInt(ClaveMax, 0) || NivelCompletado(i); }
-    public bool NivelCompletado(int i) { return PlayerPrefs.GetInt(ClaveHecho + i, 0) == 1; }
+    // Conserva los niveles completados del antiguo orden (Primavera, Otoño, Verano),
+    // pero desbloquea los mundos en el nuevo orden y nunca hace saltar un mundo sin completar.
+    static void MigrarProgreso()
+    {
+        if (PlayerPrefs.GetInt(ClaveOrdenMundos, 0) >= 1) return;
+        const int anteriores = 40;
+        var hechos = new bool[Levels.Todos.Length];
+        for (int i = 0; i < anteriores; i++)
+            hechos[Levels.IndiceDesdeOrdenAnterior(i)] = PlayerPrefs.GetInt(ClaveHecho + i, 0) == 1;
+        for (int i = 0; i < anteriores; i++)
+        {
+            if (hechos[i]) PlayerPrefs.SetInt(ClaveHecho + i, 1);
+            else PlayerPrefs.DeleteKey(ClaveHecho + i);
+        }
+        int max = Mathf.Clamp(PlayerPrefs.GetInt(ClaveMax, 0), 0, Levels.PrimerNivel(Levels.Verano) - 1);
+        for (int i = 0; i < hechos.Length - 1 && hechos[i]; i++) max = Mathf.Max(max, i + 1);
+        int actual = Mathf.Clamp(PlayerPrefs.GetInt(ClaveNivel, 0), 0, anteriores - 1);
+        actual = Mathf.Min(Levels.IndiceDesdeOrdenAnterior(actual), max);
+        PlayerPrefs.SetInt(ClaveMax, max);
+        PlayerPrefs.SetInt(ClaveNivel, actual);
+        PlayerPrefs.SetInt(ClaveOrdenMundos, 1);
+        PlayerPrefs.Save();
+    }
+
+    public bool NivelDesbloqueado(int i)
+    {
+        if (i < 0 || i >= Levels.Todos.Length) return false;
+        int max = PlayerPrefs.GetInt(ClaveMax, 0);
+        return i <= max || (NivelCompletado(i) && Levels.PrimerNivel(Levels.Todos[i].mundo) <= max);
+    }
+    public bool NivelCompletado(int i) { return i >= 0 && i < Levels.Todos.Length && PlayerPrefs.GetInt(ClaveHecho + i, 0) == 1; }
 }

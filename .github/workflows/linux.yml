@@ -25,7 +25,7 @@ jobs:
       - name: Descargar el repositorio
         uses: actions/checkout@v4
 
-      - name: Comprobar niveles y reglas de verano
+      - name: Comprobar orden, niveles y reglas de verano e invierno
         run: python3 scripts/test-verano.py
 
       - name: Comprobar credenciales de Unity
@@ -73,7 +73,7 @@ jobs:
           dockerShmSize: 1025m
           dockerCpuLimit: '2'
 
-      - name: Probar verano en el ejecutable de Unity
+      - name: Probar verano e invierno en el ejecutable de Unity
         timeout-minutes: 5
         run: python3 scripts/test-verano.py --player build/StandaloneLinux64
 

@@ -105,6 +105,19 @@ public class Fx : MonoBehaviour
         Emitir(SpriteFactory.Circulo, pos, Vector3.zero, 0.35f, A(Color.white, 0.7f), A(Color.white, 0f), 0.6f, 1.8f);
     }
 
+    public void Congelar(Vector3 pos)
+    {
+        Color hielo = new Color(0.72f, 0.92f, 1f);
+        Emitir(SpriteFactory.Marco, pos, Vector3.zero, 0.45f, A(hielo, 0.95f), A(hielo, 0f), 0.6f, 1.65f, 0f, 0f, 0f, 2500);
+        for (int i = 0; i < 6; i++)
+        {
+            float ang = i * Mathf.PI / 3f;
+            Vector3 v = new Vector3(Mathf.Cos(ang), Mathf.Sin(ang), 0f) * Random.Range(0.7f, 1.4f);
+            Emitir(SpriteFactory.Copo, pos, v, Random.Range(0.4f, 0.65f), Color.white, A(hielo, 0f),
+                Random.Range(0.16f, 0.25f), 0.08f, 0f, Random.Range(-90f, 90f), 1f);
+        }
+    }
+
     // Cuadrado que se expande mostrando el área que riega un cubo.
     public void Onda(Vector3 pos, float tam)
     {
