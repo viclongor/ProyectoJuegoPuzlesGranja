@@ -37,19 +37,14 @@ sealed class PruebaVerano : MonoBehaviour
             OrdenYMigracion();
             AtajoDesbloqueo();
             CampanaPrimavera();
-            yield return null;
             VeranoIntegracion();
             CampanaVerano();
             Debug.Log("VERANO_TEST_OK 20");
-            yield return null;
             CampanaOtono();
-            yield return null;
             InviernoIntegracion();
             CampanaInvierno();
-            yield return null;
             ExtraIntegracion();
             CampanaExtra();
-            yield return null;
             Supervivencia();
             Debug.Log("MUNDOS_TEST_OK 90");
         }
