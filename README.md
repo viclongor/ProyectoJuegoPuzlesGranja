@@ -71,3 +71,26 @@ Para usar el workflow, configura los secretos de Actions en el repositorio (no l
 - Licencia Pro/Plus: `UNITY_SERIAL`, `UNITY_EMAIL` y `UNITY_PASSWORD`.
 
 Si la compilación termina correctamente, descarga el artefacto `tierra-linux-x86_64` desde la ejecución de Actions. GitHub lo descarga como ZIP; extráelo para obtener el `.tar.gz` y el `.sha256`. Puedes verificar la suma con `sha256sum -c tierra-linux-x86_64.tar.gz.sha256` antes de extraer el juego.
+
+## APK para Android (ARM64)
+
+El APK está pensado para teléfonos y tabletas **Android 8.0 o superior con procesador ARM64** (64 bits). Incluye la campaña de 90 niveles y el modo LAN; los dispositivos deben estar en la misma red para jugar juntos. El identificador de la aplicación es `com.viclongor.tierra` y el SDK objetivo es Android 15 (API 35).
+
+### Compilar en GitHub Actions
+
+El workflow [APK Android](.github/workflows/android.yml) genera `tierra-android-arm64.apk` y su suma SHA-256 al subir cambios de `tierra/` o de los scripts Android a `master` o a la rama de trabajo de Arena. También se puede lanzar manualmente desde **Actions → APK Android → Run workflow** cuando el workflow esté en la rama predeterminada. Usa los mismos secretos de Unity que el workflow de Linux; no se necesita una clave de firma para generar el APK de prueba.
+
+Descarga el artefacto `tierra-android-arm64` y extrae el ZIP de GitHub. El APK se firma con la clave de desarrollo predeterminada de Unity para poder instalarlo directamente; **no es un APK de publicación para Google Play**. Para actualizar una instalación previa, conserva la misma clave de firma.
+
+### Compilar localmente
+
+1. Instala Unity Hub y el editor **6000.6.9f1** con **Android Build Support**, incluyendo **OpenJDK** y **Android SDK & NDK Tools**.
+2. Ejecuta desde la raíz del repositorio:
+
+   ```bash
+   bash scripts/build-android.sh
+   ```
+
+   Si el editor no está en una ruta estándar, define `UNITY_EDITOR='/ruta/a/Unity/Editor/Unity'` antes de ejecutar el script.
+
+El resultado es `dist/tierra-android-arm64.apk` y `dist/tierra-android-arm64.apk.sha256`. Puedes validar un APK ya compilado con `python3 scripts/check-android.py ruta/al.apk`; el script comprueba el manifiesto, ARM64/IL2CPP y el permiso de Internet para la LAN. Para instalarlo con ADB, ejecuta `adb install -r dist/tierra-android-arm64.apk`. Si lo instalas desde el teléfono, puede que Android pida permitir la instalación de aplicaciones de esa fuente.

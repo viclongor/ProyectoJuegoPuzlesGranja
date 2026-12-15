@@ -1,0 +1,128 @@
+name: APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - arena/bbabcc01-proyectojuegopuzlesgranja
+    paths:
+      - 'tierra/**'
+      - 'scripts/build-android.sh'
+      - 'scripts/check-android.py'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compilar APK Android ARM64
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Comprobar credenciales de Unity y preparar el registro
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE || secrets.UNITY_LICENCE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [[ -z "$UNITY_LICENSE" && -z "$UNITY_SERIAL" ]]; then
+            echo '::error::Configura UNITY_LICENSE o UNITY_LICENCE (Personal), o UNITY_SERIAL (Pro/Plus), en los secretos de Actions.'
+            exit 1
+          fi
+          if [[ -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
+            echo '::error::Configura UNITY_EMAIL y UNITY_PASSWORD en los secretos de Actions.'
+            exit 1
+          fi
+          mkdir -p build "$RUNNER_TEMP/puzle-docker"
+          real_docker=$(command -v docker)
+          cat > "$RUNNER_TEMP/puzle-docker/docker" <<'SH'
+          #!/usr/bin/env bash
+          set -o pipefail
+          if [[ "$1" == run && -n "${PUZLE_UNITY_LOG:-}" ]]; then
+            "$PUZLE_REAL_DOCKER" "$@" 2>&1 | tee "$PUZLE_UNITY_LOG"
+          else
+            exec "$PUZLE_REAL_DOCKER" "$@"
+          fi
+          SH
+          chmod +x "$RUNNER_TEMP/puzle-docker/docker"
+          echo "$RUNNER_TEMP/puzle-docker" >> "$GITHUB_PATH"
+          echo "PUZLE_REAL_DOCKER=$real_docker" >> "$GITHUB_ENV"
+          echo "PUZLE_UNITY_LOG=$GITHUB_WORKSPACE/build/unity-android-ci.log" >> "$GITHUB_ENV"
+
+      - name: Guardar la caché de Unity Android
+        uses: actions/cache@v4
+        with:
+          path: tierra/Library
+          key: unity-android-${{ hashFiles('tierra/Assets/**', 'tierra/Packages/**', 'tierra/ProjectSettings/**') }}
+
+      - name: Compilar APK con Unity
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00 # v4.8.2
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE || secrets.UNITY_LICENCE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: tierra
+          targetPlatform: Android
+          buildName: tierra
+          buildsPath: build
+          buildMethod: PuzleCultivos.Build.AndroidBuild.Build
+          versioning: None
+          androidExportType: androidPackage
+          androidTargetSdkVersion: '35'
+          dockerShmSize: 1025m
+          dockerCpuLimit: '2'
+
+      - name: Mostrar errores de compilación de Android
+        if: failure()
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE || secrets.UNITY_LICENCE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          path = Path('build/unity-android-ci.log')
+          secrets = [os.environ.get(k, '') for k in ('UNITY_LICENSE', 'UNITY_SERIAL', 'UNITY_EMAIL', 'UNITY_PASSWORD')]
+          secrets = sorted((s for s in secrets if s), key=len, reverse=True)
+          def redact(text):
+              for secret in secrets:
+                  text = text.replace(secret, '[REDACTED]')
+              return text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          if not path.is_file():
+              print('::warning::No se capturó la salida de Docker/Unity.')
+          else:
+              lines = path.read_text(errors='replace').splitlines()
+              pattern = re.compile(r'error CS\d+|\berror\s*[: ]|\b\w*Exception\b|build failed|error building|compilaci[oó]n de Android|no se pudo|could not|access denied|insufficient|not supported|not found|what went wrong', re.I)
+              indices = set()
+              for index, line in enumerate(lines):
+                  if pattern.search(line) and 'Unable to find image' not in line:
+                      indices.update(range(max(0, index - 2), min(len(lines), index + 3)))
+              selected = [lines[index] for index in sorted(indices)][-45:]
+              if selected:
+                  print('::error::' + redact('Errores y contexto de Android:\n' + '\n'.join(selected)))
+              print('::notice::' + redact('Últimas líneas de Docker/Unity:\n' + '\n'.join(lines[-45:])))
+          PY
+
+      - name: Validar y preparar el APK
+        run: bash scripts/build-android.sh --package-only build/Android/tierra.apk
+
+      - name: Publicar el APK como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: tierra-android-arm64
+          path: |
+            dist/tierra-android-arm64.apk
+            dist/tierra-android-arm64.apk.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
