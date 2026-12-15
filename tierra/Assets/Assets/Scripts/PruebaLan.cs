@@ -9,6 +9,7 @@ sealed class PruebaLan : MonoBehaviour
     string modo, nombre;
     int objetivo;
     bool listo, unidos, ronda;
+    float tUnidos;
     string ultimoError;
 
     public static void Iniciar(Supervivencia sup)
@@ -54,9 +55,13 @@ sealed class PruebaLan : MonoBehaviour
             }
             if (!unidos && sup.Estado == EstadoOnline.Sala && sup.Jugadores.Count >= objetivo)
             {
-                unidos = true;
-                Debug.Log("LAN_TEST_HOST_JOINED " + sup.Jugadores.Count);
-                sup.Empezar();
+                if (tUnidos == 0f) tUnidos = Time.realtimeSinceStartup + 0.5f;
+                if (Time.realtimeSinceStartup >= tUnidos)
+                {
+                    unidos = true;
+                    Debug.Log("LAN_TEST_HOST_JOINED " + sup.Jugadores.Count);
+                    sup.Empezar();
+                }
             }
             if (!ronda && sup.Estado == EstadoOnline.Jugando && sup.Ronda == 1)
             {
@@ -66,7 +71,7 @@ sealed class PruebaLan : MonoBehaviour
         }
         else
         {
-            if (!unidos && sup.Estado == EstadoOnline.Sala && sup.Yo != null)
+            if (!unidos && sup.Yo != null && (sup.Estado == EstadoOnline.Sala || sup.Estado == EstadoOnline.Jugando))
             {
                 unidos = true;
                 Debug.Log("LAN_TEST_CLIENT_JOINED " + nombre);

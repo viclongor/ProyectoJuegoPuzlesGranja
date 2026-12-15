@@ -13,7 +13,7 @@ import time
 
 
 READY = re.compile(r"LAN_TEST_HOST_READY ([A-Z0-9]{7}) ([0-9.]+)")
-ROUND = re.compile(r"LAN_TEST_(?:HOST|CLIENT)_ROUND (?:\S+ )?([0-9]+:[0-9]+:[^\s]+)")
+ROUND = re.compile(r"LAN_TEST_(?:HOST|CLIENT)_ROUND(?: [A-Za-z0-9_]+)? ([0-9]+:[0-9]+:[^\s]+)")
 
 
 def contenido(path):
@@ -109,7 +109,10 @@ def main():
                 texto = contenido(path)
                 if texto:
                     print(f"--- {nombre}: {path.name} ---", file=sys.stderr)
-                    print("\n".join(texto.splitlines()[-45:]), file=sys.stderr)
+                    lineas = texto.splitlines()
+                    relevantes = [linea for linea in lineas if 'LAN_TEST' in linea or 'Exception' in linea or 'Error' in linea or 'error CS' in linea]
+                    seleccion = list(dict.fromkeys(relevantes + lineas[-15:]))
+                    print("\n".join(seleccion), file=sys.stderr)
         return 1
     finally:
         for _, (proceso, _, _) in reversed(list(procesos.items())):
