@@ -110,9 +110,15 @@ jobs:
               print('::warning::No se capturó la salida de Docker/Unity.')
           else:
               lines = path.read_text(errors='replace').splitlines()
-              errors = [line for line in lines if re.search(r'error CS\d+|error:|exception|failed|failure|unable|not found|not available|denied|insufficient|compilaci[oó]n de Linux', line, re.I)]
-              for line in errors[-35:]:
-                  print('::error::' + redact(line.strip()))
+              pattern = re.compile(r'error CS\d+|\berror\s*[: ]|\b\w*Exception\b|build failed|error building|compilaci[oó]n de Linux|no se pudo|could not|access denied|insufficient|not supported|not found', re.I)
+              indices = set()
+              for index, line in enumerate(lines):
+                  if pattern.search(line) and 'Unable to find image' not in line and 'Native extension for LinuxStandalone target not found' not in line:
+                      indices.update(range(max(0, index - 2), min(len(lines), index + 3)))
+              selected = [lines[index] for index in sorted(indices)][-45:]
+              if selected:
+                  print('::error::' + redact('Errores y contexto de Unity:\n' + '\n'.join(selected)))
+              print('::notice::' + redact('Últimas líneas de Docker/Unity:\n' + '\n'.join(lines[-45:])))
               print('--- últimas líneas de Docker/Unity ---')
               for line in lines[-60:]:
                   print(redact(line))
