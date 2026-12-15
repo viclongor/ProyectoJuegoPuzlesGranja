@@ -55,9 +55,11 @@ jobs:
           lines = log.read_text(errors='replace').splitlines()
           lan = [line.strip() for line in lines if 'Probar LAN con un anfitrión y dos clientes' in line]
           if lan:
-              relevantes = [line for line in lan if 'LAN ERROR' in line or 'LAN_TEST_ERROR' in line]
-              seleccion = list(dict.fromkeys(relevantes + lan[-20:]))
-              annotate('error', '\n'.join(seleccion))
+              relevantes = [line for line in lan if any(marker in line.lower() for marker in ('lan error', 'lan_test', '--- host', '--- cliente', 'exception', 'error', 'failed', 'warning', 'display', 'x11', 'mono', 'initialize', 'player', 'crash', 'abort', 'permission'))]
+              seleccion = list(dict.fromkeys(relevantes + lan[-15:]))
+              texto = '\n'.join(seleccion)
+              for i in range(0, len(texto), 7000):
+                  annotate('notice', f'LAN LOG {i // 7000 + 1}:\n' + texto[i:i + 7000])
           else:
               markers = ('error CS', 'error:', 'Exception', 'failed', 'Failed', 'BuildFailed', 'Could not', 'Killed', 'exit code 137')
               errors = [line.strip() for line in lines if any(marker in line for marker in markers)]
