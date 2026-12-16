@@ -94,7 +94,10 @@ public class GameManager : MonoBehaviour
         Screen.autorotateToLandscapeRight = true;
         Screen.orientation = ScreenOrientation.AutoRotation;
 
+        Ajustes.MigrarGuardadoAnterior();
+        Ajustes.Cargar();
         SpriteFactory.Init();
+        gameObject.AddComponent<AudioJuego>();
         PrepararCamara();
         gameObject.AddComponent<Fx>();
         fondo = new GameObject("Fondo").AddComponent<Fondo>();
@@ -112,6 +115,9 @@ public class GameManager : MonoBehaviour
         PruebaVerano.Iniciar(this);
     }
 
+    void OnApplicationPause(bool pausado) { if (pausado) Ajustes.Guardar(); }
+    void OnApplicationQuit() { Ajustes.Guardar(); }
+
     void PrepararCamara()
     {
         cam = Camera.main;
@@ -121,6 +127,11 @@ public class GameManager : MonoBehaviour
             go.tag = "MainCamera";
             cam = go.AddComponent<Camera>();
         }
+#if UNITY_2022_2_OR_NEWER
+        if (cam.GetComponent<AudioListener>() == null && FindFirstObjectByType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
+#else
+        if (cam.GetComponent<AudioListener>() == null && FindObjectOfType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
+#endif
         cam.orthographic = true;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.33f, 0.55f, 0.26f);
@@ -137,6 +148,7 @@ public class GameManager : MonoBehaviour
         PlayerPrefs.SetInt(ClaveNivel, indice);
         Montar(Levels.Todos[indice], indice * 31 + 7);
         ui.AlCargarNivel(reinicio);
+        if (!ui.EnMenuPrincipal) AudioJuego.Musica(AudioJuego.ParaMundo(datos.mundo));
     }
 
     // Supervivencia: carga un puzle que no está en la lista de niveles.
@@ -145,6 +157,7 @@ public class GameManager : MonoBehaviour
         Modo = ModoJuego.Supervivencia;
         Montar(puzle, puzle.filas.Length * 131 + puzle.cubos * 17);
         ui.AlCargarPuzle();
+        AudioJuego.Musica(PistaMusica.Online);
     }
 
     // Vuelve al nivel guardado del modo normal (por ejemplo, al salir de la supervivencia).
@@ -434,18 +447,19 @@ public class GameManager : MonoBehaviour
     {
         vistas[x, y].Sacudir();
         ui.Mostrar(texto, true);
+        AudioJuego.Reproducir(Sonido.Error);
     }
 
     void Accion(int x, int y)
     {
         if (!Dentro(x, y) || Ganado || Bloqueado) return;
 
-        if (tipos[x, y] == TipoCasilla.Roca) { Error(x, y, "Las rocas no se pueden mojar"); return; }
-        if (tipos[x, y] == TipoCasilla.Muro) { Error(x, y, "Las piedras muro no se mojan: cortan el agua"); return; }
+        if (tipos[x, y] == TipoCasilla.Roca) { Error(x, y, Textos.T("msg.rock")); return; }
+        if (tipos[x, y] == TipoCasilla.Muro) { Error(x, y, Textos.T("msg.wall")); return; }
         if (coberturas[x, y] == Cobertura.Agua) { Quitar(x, y); return; }   // tocar un cubo puesto = recogerlo (salvo con hielo)
         if (CubosRestantes <= 0)
         {
-            Error(x, y, CubosCongelados ? "¡Sin cubos! El hielo no se mueve; reinicia para probar otra vez" : "¡Sin cubos! Toca uno puesto para moverlo");
+            Error(x, y, CubosCongelados ? Textos.T("msg.noCubesIce") : Textos.T("msg.noCubes"));
             ui.PulsoCubos(true);
             return;
         }
@@ -454,23 +468,25 @@ public class GameManager : MonoBehaviour
         coberturas[x, y] = Cobertura.Agua;
         CubosRestantes--;
         vistas[x, y].PonerAgua();
+        AudioJuego.Reproducir(Sonido.Cubo);
         ui.PulsoCubos(false);
         Vector3 pos = PosMundo(x, y);
         StartCoroutine(Retrasar(0.34f, () => { if (Fx.I != null) Fx.I.Onda(pos, 2 * RadioAgua + 1); }));
         Sincronizar(x, y, 0.34f);
         if (tipos[x, y] == TipoCasilla.Arida && CubosQueRiegan(x, y) == 1)
-            ui.Mostrar("Tierra árida: falta otro cubo distinto que llegue hasta aquí");
+            ui.Mostrar(Textos.T("msg.arid"));
         DespuesDeAccion(x, y);
     }
 
     void Quitar(int x, int y)
     {
         if (!Dentro(x, y) || Ganado || Bloqueado || coberturas[x, y] != Cobertura.Agua) return;
-        if (CubosCongelados) { Error(x, y, "El agua está congelada: no puedes recoger este cubo"); return; }
+        if (CubosCongelados) { Error(x, y, Textos.T("msg.frozen")); return; }
         Guardar();
         coberturas[x, y] = Cobertura.Nada;
         CubosRestantes++;
         vistas[x, y].QuitarAgua();
+        AudioJuego.Reproducir(Sonido.Recoger);
         ui.PulsoCubos(false);
         Sincronizar(x, y, 0.1f);
         DespuesDeAccion(x, y);
@@ -484,6 +500,7 @@ public class GameManager : MonoBehaviour
         // ¡Toda la tierra mojada! Los cultivos crecen solos, en ola desde el último cubo.
         Ganado = true;
         pulsando = false;
+        AudioJuego.Reproducir(Sonido.Victoria);
         float maxRetardo = 0f;
         for (int x = 0; x < ancho; x++)
             for (int y = 0; y < alto; y++)
@@ -494,7 +511,7 @@ public class GameManager : MonoBehaviour
                     coberturas[x, y] = Cobertura.Cultivo;
                     vistas[x, y].Plantar(r);
                 }
-        ui.Mostrar("¡Toda la tierra mojada! Los cultivos crecen solos");
+        ui.Mostrar(Textos.T("msg.wet"));
 
         if (Modo == ModoJuego.Supervivencia)
         {
@@ -547,9 +564,10 @@ public class GameManager : MonoBehaviour
     public void Deshacer()
     {
         if (Bloqueado || (Modo == ModoJuego.Supervivencia && Ganado)) return;
-        if (CubosCongelados) { ui.Mostrar("El hielo no se puede deshacer: reinicia el nivel para empezar de nuevo"); return; }
-        if (historial.Count == 0) { ui.Mostrar("Nada que deshacer"); return; }
+        if (CubosCongelados) { ui.Mostrar(Textos.T("msg.undoIce")); return; }
+        if (historial.Count == 0) { ui.Mostrar(Textos.T("msg.undoNone")); return; }
         StopAllCoroutines();
+        AudioJuego.Reproducir(Sonido.Deshacer);
         var s = historial.Pop();
         coberturas = s.coberturas;
         CubosRestantes = s.cubos;
@@ -564,6 +582,7 @@ public class GameManager : MonoBehaviour
 
     public void Reiniciar()
     {
+        AudioJuego.Reproducir(Sonido.Reiniciar);
         if (Modo == ModoJuego.Normal) { CargarNivel(NivelActual, true); return; }
         // supervivencia: vuelve a empezar el mismo puzle (el reloj sigue corriendo)
         if (!Ganado && !Bloqueado && datos != null) CargarPuzle(datos);

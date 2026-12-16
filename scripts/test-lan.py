@@ -65,15 +65,15 @@ def firma(texto):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("build", type=Path, help="Directorio con tierra.x86_64")
+    parser.add_argument("build", type=Path, help="Directorio con lhorta.x86_64")
     parser.add_argument("--timeout", type=int, default=60, help="Tiempo máximo por fase, en segundos")
     parser.add_argument("--logs", type=Path, help="Directorio para los logs (por defecto un directorio temporal)")
     args = parser.parse_args()
     build = args.build.resolve()
-    ejecutable = next((build / name for name in ("tierra.x86_64", "tierra") if (build / name).is_file()), None)
+    ejecutable = next((build / name for name in ("lhorta.x86_64", "lhorta", "tierra.x86_64", "tierra") if (build / name).is_file()), None)
     if ejecutable is None:
-        parser.error(f"No se encontró tierra.x86_64 en {build}")
-    logs = (args.logs or Path(tempfile.mkdtemp(prefix="tierra-lan-test-"))).resolve()
+        parser.error(f"No se encontró lhorta.x86_64 en {build}")
+    logs = (args.logs or Path(tempfile.mkdtemp(prefix="lhorta-lan-test-"))).resolve()
     logs.mkdir(parents=True, exist_ok=True)
     print(f"Logs de la prueba: {logs}", flush=True)
     procesos = {}

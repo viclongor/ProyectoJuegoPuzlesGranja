@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprueba la estructura y el manifiesto de un APK Android de tierra."""
+"""Comprueba la estructura y el manifiesto de un APK Android de L'horta."""
 
 import argparse
 from pathlib import Path

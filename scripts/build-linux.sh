@@ -6,7 +6,7 @@ PROJECT="$ROOT/tierra"
 BUILD_DIR="$ROOT/build/StandaloneLinux64"
 DIST_DIR=${DIST_DIR:-"$ROOT/dist"}
 LOG_FILE="$ROOT/build/unity-linux.log"
-PACKAGE_NAME=tierra-linux-x86_64
+PACKAGE_NAME=lhorta-linux-x86_64
 STAGING=''
 trap 'if [[ -n $STAGING ]]; then rm -rf -- "$STAGING"; fi' EXIT
 
@@ -14,7 +14,7 @@ usage() {
     cat <<'EOF'
 Uso: ./scripts/build-linux.sh [--package-only DIRECTORIO]
 
-Sin opciones: compila tierra para Linux x86_64 y crea un .tar.gz en dist/.
+Sin opciones: compila L'horta para Linux x86_64 y crea un .tar.gz en dist/.
 --package-only DIRECTORIO: empaqueta una compilación ya realizada (sin Unity).
 
 Variables opcionales:
@@ -60,21 +60,21 @@ validate_build() {
     local source=$1 candidate data executable
     local -a header
 
-    for candidate in "$source/tierra.x86_64" "$source/tierra"; do
+    for candidate in "$source/lhorta.x86_64" "$source/lhorta" "$source/tierra.x86_64" "$source/tierra"; do
         if [[ -f $candidate ]]; then
             executable=$candidate
             break
         fi
     done
-    [[ -n ${executable:-} ]] || fail "No se encontró el ejecutable en $source (se esperaba tierra.x86_64)."
+    [[ -n ${executable:-} ]] || fail "No se encontró el ejecutable en $source (se esperaba lhorta.x86_64)."
 
-    for candidate in "$source/tierra_Data" "$source/tierra.x86_64_Data"; do
+    for candidate in "$source/lhorta_Data" "$source/lhorta.x86_64_Data" "$source/tierra_Data" "$source/tierra.x86_64_Data"; do
         if [[ -d $candidate && -f $candidate/boot.config ]]; then
             data=$candidate
             break
         fi
     done
-    [[ -n ${data:-} ]] || fail "No se encontró tierra_Data/boot.config en $source. No se debe distribuir el ejecutable solo."
+    [[ -n ${data:-} ]] || fail "No se encontró lhorta_Data/boot.config en $source. No se debe distribuir el ejecutable solo."
     [[ -f $source/UnityPlayer.so ]] || fail "Falta UnityPlayer.so en $source."
 
     read -r -a header <<< "$(od -An -v -tu1 -N20 -w20 "$executable")"
@@ -94,7 +94,7 @@ package_build() {
     mkdir -p -- "$DIST_DIR"
     DIST_DIR=$(cd -- "$DIST_DIR" && pwd -P)
     archive="$DIST_DIR/$PACKAGE_NAME.tar.gz"
-    STAGING=$(mktemp -d "$DIST_DIR/.tierra-package.XXXXXX")
+    STAGING=$(mktemp -d "$DIST_DIR/.lhorta-package.XXXXXX")
     mkdir -p -- "$STAGING/$PACKAGE_NAME"
     cp -a -- "$source/." "$STAGING/$PACKAGE_NAME/"
     chmod a+x -- "$STAGING/$PACKAGE_NAME/$executable"
@@ -103,13 +103,19 @@ package_build() {
 #!/bin/sh
 set -eu
 DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+if [ -x "$DIR/lhorta.x86_64" ]; then
+    exec "$DIR/lhorta.x86_64" "$@"
+fi
+if [ -x "$DIR/lhorta" ]; then
+    exec "$DIR/lhorta" "$@"
+fi
 if [ -x "$DIR/tierra.x86_64" ]; then
     exec "$DIR/tierra.x86_64" "$@"
 fi
 if [ -x "$DIR/tierra" ]; then
     exec "$DIR/tierra" "$@"
 fi
-printf '%s\n' 'No se encontró el ejecutable de tierra.' >&2
+printf '%s\n' "No se encontró el ejecutable de L'horta." >&2
 exit 1
 EOF
     chmod 755 "$STAGING/$PACKAGE_NAME/jugar.sh"
@@ -138,7 +144,7 @@ case ${1:-} in
         if ! "$editor" -batchmode -nographics -quit \
             -projectPath "$PROJECT" -buildTarget StandaloneLinux64 \
             -executeMethod PuzleCultivos.Build.LinuxBuild.Build \
-            -customBuildPath "$BUILD_DIR/tierra.x86_64" -logFile "$LOG_FILE"; then
+            -customBuildPath "$BUILD_DIR/lhorta.x86_64" -logFile "$LOG_FILE"; then
             [[ ! -f $LOG_FILE ]] || tail -n 60 "$LOG_FILE" >&2
             fail 'Unity no pudo compilar el juego.'
         fi

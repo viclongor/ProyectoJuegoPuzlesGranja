@@ -27,7 +27,7 @@ namespace PuzleCultivos.Build
 
                 string output = GetArgument("-customBuildPath");
                 if (string.IsNullOrEmpty(output))
-                    output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "build", "Android", "tierra.apk"));
+                    output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "build", "Android", "lhorta.apk"));
                 if (string.IsNullOrEmpty(Path.GetExtension(output))) output += ".apk";
                 if (!string.Equals(Path.GetExtension(output), ".apk", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("La salida de Android debe ser un archivo .apk.");

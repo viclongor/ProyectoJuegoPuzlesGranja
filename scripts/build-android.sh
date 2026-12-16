@@ -4,16 +4,16 @@ set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 PROJECT="$ROOT/tierra"
 BUILD_DIR="$ROOT/build/Android"
-APK="$BUILD_DIR/tierra.apk"
+APK="$BUILD_DIR/lhorta.apk"
 DIST_DIR=${DIST_DIR:-"$ROOT/dist"}
 LOG_FILE="$ROOT/build/unity-android.log"
-PACKAGE_NAME=tierra-android-arm64.apk
+PACKAGE_NAME=lhorta-android-arm64.apk
 
 usage() {
     cat <<'EOF'
 Uso: ./scripts/build-android.sh [--package-only APK]
 
-Sin opciones: compila tierra para Android ARM64 y copia el APK a dist/.
+Sin opciones: compila L'horta para Android ARM64 y copia el APK a dist/.
 --package-only APK: valida y copia un APK ya compilado (sin Unity).
 
 Variables opcionales:

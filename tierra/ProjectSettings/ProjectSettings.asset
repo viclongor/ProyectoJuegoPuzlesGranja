@@ -13,7 +13,7 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: DefaultCompany
-  productName: tierra
+  productName: "L'horta"
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.13725491, g: 0.12156863, b: 0.1254902, a: 1}
@@ -648,16 +648,16 @@ PlayerSettings:
   editorAssembliesCompatibilityLevel: 1
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: tierra
+  metroPackageName: lhorta
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: tierra
+  metroApplicationDescription: "L'horta"
   wsaImages: {}
-  metroTileShortName: 
+  metroTileShortName: "L'horta"
   metroTileShowName: 0
   metroMediumTileShowName: 0
   metroLargeTileShowName: 0
@@ -729,7 +729,7 @@ PlayerSettings:
   cloudProjectId: 30361737-6330-4ce1-9e34-27ba97786caa
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
-  projectName: tierra
+  projectName: "L'horta"
   organizationId: serorogavmue9bn3f
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0

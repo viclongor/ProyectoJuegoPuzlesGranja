@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Ventana emergente "Cómo jugar" con un vídeo animado que se reproduce en bucle.
+// Ventana emergente de ayuda con un vídeo animado que se reproduce en bucle.
 // El vídeo se dibuja en tiempo real con los mismos gráficos del juego: no necesita ningún
 // archivo de vídeo y se ve igual en móvil y en ordenador.
 // Hay un guion por mundo: riego, tierra árida, piedras muro, cubos congelados y el desafío combinado.
@@ -8,14 +8,14 @@ public partial class Interfaz
 {
     bool tutorial;
     float tAbrirTutorial;   // para la animación de la ventana
-    float tTutorial;        // inicio del vídeo (se reinicia con "Ver de nuevo")
+    float tTutorial;        // inicio del vídeo (se reinicia con el botón de repetición)
     Guion guion;
 
     struct Subtitulo
     {
         public float ini, fin;
-        public string texto;
-        public Subtitulo(float i, float f, string t) { ini = i; fin = f; texto = t; }
+        public string clave;
+        public Subtitulo(float i, float f, string t) { ini = i; fin = f; clave = t; }
     }
 
     class Guion
@@ -101,7 +101,7 @@ public partial class Interfaz
         var p1 = new Vector2Int(1, 1); var p2 = new Vector2Int(4, 1); var roca = new Vector2Int(3, 0);
         var g = new Guion
         {
-            titulo = "Cómo jugar",
+            titulo = "tutorial.title",
             otono = false,
             mapa = new[] { "..#...", "......", "...#.." },
             cubos = new[] { p1, p2 },
@@ -113,13 +113,13 @@ public partial class Interfaz
             duracion = 13.5f,
             subtitulos = new[]
             {
-                new Subtitulo(0f, 2f, "Objetivo: moja toda la tierra marrón"),
-                new Subtitulo(2f, 3.3f, "Toca la tierra para echar un cubo de agua"),
-                new Subtitulo(3.3f, 5f, "Cada cubo moja 2 casillas a su alrededor"),
-                new Subtitulo(5f, 6.3f, "Las rocas no se pueden mojar"),
-                new Subtitulo(6.3f, 8.3f, "Tienes pocos cubos: ¡piensa bien dónde ponerlos!"),
-                new Subtitulo(8.3f, 10.1f, "Con toda la tierra mojada, los cultivos crecen solos"),
-                new Subtitulo(10.1f, 13.5f, "¡Y así se gana el nivel!"),
+                new Subtitulo(0f, 2f, "tutorial.spring.0"),
+                new Subtitulo(2f, 3.3f, "tutorial.spring.1"),
+                new Subtitulo(3.3f, 5f, "tutorial.spring.2"),
+                new Subtitulo(5f, 6.3f, "tutorial.spring.3"),
+                new Subtitulo(6.3f, 8.3f, "tutorial.spring.4"),
+                new Subtitulo(8.3f, 10.1f, "tutorial.spring.5"),
+                new Subtitulo(10.1f, 13.5f, "tutorial.spring.6"),
             },
             manoT = new[] { 0f, 2.0f, 2.8f, 4.5f, 5.25f, 6.2f, 6.9f, 7.8f, 8.6f, 13.5f },
         };
@@ -135,7 +135,7 @@ public partial class Interfaz
         var abajo = new Vector2Int(2, 0); var arriba = new Vector2Int(2, 2);
         var g = new Guion
         {
-            titulo = "Mundo 3: la piedra muro",
+            titulo = "tutorial.autumnTitle",
             otono = true,
             mapa = new[] { ".....", "..M..", "....." },
             cubos = new[] { abajo, arriba },
@@ -147,12 +147,12 @@ public partial class Interfaz
             duracion = 13.5f,
             subtitulos = new[]
             {
-                new Subtitulo(0f, 2f, "En otoño aparecen las piedras muro"),
-                new Subtitulo(2f, 3.6f, "Echa un cubo justo debajo del muro..."),
-                new Subtitulo(3.6f, 6.3f, "...el muro corta el agua: la tierra de detrás no se moja"),
-                new Subtitulo(6.3f, 8.4f, "Moja esa tierra desde el otro lado"),
-                new Subtitulo(8.4f, 10.2f, "¡Todo mojado! Las calabazas crecen solas"),
-                new Subtitulo(10.2f, 13.5f, "Usa los muros a tu favor... ¡o rodéalos!"),
+                new Subtitulo(0f, 2f, "tutorial.autumn.0"),
+                new Subtitulo(2f, 3.6f, "tutorial.autumn.1"),
+                new Subtitulo(3.6f, 6.3f, "tutorial.autumn.2"),
+                new Subtitulo(6.3f, 8.4f, "tutorial.autumn.3"),
+                new Subtitulo(8.4f, 10.2f, "tutorial.autumn.4"),
+                new Subtitulo(10.2f, 13.5f, "tutorial.autumn.5"),
             },
             manoT = new[] { 0f, 2.0f, 2.8f, 6.3f, 7.0f, 7.9f, 8.7f, 13.5f },
         };
@@ -168,7 +168,7 @@ public partial class Interfaz
         var p1 = new Vector2Int(1, 1); var p2 = new Vector2Int(3, 1);
         var g = new Guion
         {
-            titulo = "Mundo 2: la tierra árida",
+            titulo = "tutorial.summerTitle",
             verano = true,
             mapa = new[] { "#...#", "..A..", "#...#" },
             cubos = new[] { p1, p2 },
@@ -178,12 +178,12 @@ public partial class Interfaz
             duracion = 13.5f,
             subtitulos = new[]
             {
-                new Subtitulo(0f, 2f, "En verano, la tierra agrietada está árida"),
-                new Subtitulo(2f, 3.6f, "Echa un cubo: el agua llega hasta la casilla árida"),
-                new Subtitulo(3.6f, 6.3f, "Un solo cubo no basta: mira el indicador con un círculo lleno"),
-                new Subtitulo(6.3f, 8.3f, "Haz que un segundo cubo distinto llegue a la misma casilla"),
-                new Subtitulo(8.3f, 10.1f, "¡Los dos círculos llenos! La tierra árida ya está mojada"),
-                new Subtitulo(10.1f, 13.5f, "Los girasoles crecen cuando toda la tierra está mojada"),
+                new Subtitulo(0f, 2f, "tutorial.summer.0"),
+                new Subtitulo(2f, 3.6f, "tutorial.summer.1"),
+                new Subtitulo(3.6f, 6.3f, "tutorial.summer.2"),
+                new Subtitulo(6.3f, 8.3f, "tutorial.summer.3"),
+                new Subtitulo(8.3f, 10.1f, "tutorial.summer.4"),
+                new Subtitulo(10.1f, 13.5f, "tutorial.summer.5"),
             },
             manoT = new[] { 0f, 2f, 2.8f, 6.3f, 6.9f, 7.8f, 8.6f, 13.5f },
         };
@@ -199,7 +199,7 @@ public partial class Interfaz
         var p1 = new Vector2Int(1, 1); var p2 = new Vector2Int(4, 1);
         var g = new Guion
         {
-            titulo = "Mundo 4: el agua se congela",
+            titulo = "tutorial.winterTitle",
             invierno = true,
             mapa = new[] { "..#...", "......", "...#.." },
             cubos = new[] { p1, p2 },
@@ -211,13 +211,13 @@ public partial class Interfaz
             duracion = 13.5f,
             subtitulos = new[]
             {
-                new Subtitulo(0f, 2f, "En invierno, cada cubo se congela al colocarlo"),
-                new Subtitulo(2f, 3.6f, "Echa un cubo: el hielo sigue regando a su alrededor"),
-                new Subtitulo(3.6f, 5f, "El copo de nieve marca el cubo congelado"),
-                new Subtitulo(5f, 6.3f, "No puedes recogerlo ni deshacer para moverlo"),
-                new Subtitulo(6.3f, 8.3f, "Planifica los otros cubos; si te equivocas, reinicia el nivel"),
-                new Subtitulo(8.3f, 10.1f, "¡Toda la tierra mojada! Los cultivos de invierno crecen"),
-                new Subtitulo(10.1f, 13.5f, "El hielo se queda, pero el agua sigue llegando"),
+                new Subtitulo(0f, 2f, "tutorial.winter.0"),
+                new Subtitulo(2f, 3.6f, "tutorial.winter.1"),
+                new Subtitulo(3.6f, 5f, "tutorial.winter.2"),
+                new Subtitulo(5f, 6.3f, "tutorial.winter.3"),
+                new Subtitulo(6.3f, 8.3f, "tutorial.winter.4"),
+                new Subtitulo(8.3f, 10.1f, "tutorial.winter.5"),
+                new Subtitulo(10.1f, 13.5f, "tutorial.winter.6"),
             },
             manoT = new[] { 0f, 2f, 2.8f, 4.5f, 5.25f, 6.2f, 6.9f, 7.8f, 8.6f, 13.5f },
         };
@@ -233,7 +233,7 @@ public partial class Interfaz
         var p1 = new Vector2Int(1, 0); var p2 = new Vector2Int(4, 1);
         var g = new Guion
         {
-            titulo = "Mundo 5: todas las mecánicas",
+            titulo = "tutorial.extraTitle",
             invierno = true,
             extra = true,
             mapa = new[] { ".......", "..M....", "..A...#" },
@@ -248,13 +248,13 @@ public partial class Interfaz
             duracion = 13.5f,
             subtitulos = new[]
             {
-                new Subtitulo(0f, 2f, "En Extra se combinan riego, tierra árida, muros y hielo"),
-                new Subtitulo(2f, 3.6f, "Echa el primer cubo: moja la tierra normal y se congela"),
-                new Subtitulo(3.6f, 5f, "La tierra árida necesita otro cubo; el muro corta el paso del agua"),
-                new Subtitulo(5f, 6.3f, "El hielo no se recoge ni se deshace: si te equivocas, reinicia"),
-                new Subtitulo(6.3f, 8.3f, "Coloca otro cubo desde el otro lado del muro y riega la árida"),
-                new Subtitulo(8.3f, 10.1f, "¡Toda la tierra mojada! La cosecha crece incluso con hielo"),
-                new Subtitulo(10.1f, 13.5f, "Planifica los cubos antes de colocarlos: ¡supera el desafío extra!"),
+                new Subtitulo(0f, 2f, "tutorial.extra.0"),
+                new Subtitulo(2f, 3.6f, "tutorial.extra.1"),
+                new Subtitulo(3.6f, 5f, "tutorial.extra.2"),
+                new Subtitulo(5f, 6.3f, "tutorial.extra.3"),
+                new Subtitulo(6.3f, 8.3f, "tutorial.extra.4"),
+                new Subtitulo(8.3f, 10.1f, "tutorial.extra.5"),
+                new Subtitulo(10.1f, 13.5f, "tutorial.extra.6"),
             },
             manoT = new[] { 0f, 2f, 2.8f, 4.5f, 5.25f, 6.2f, 6.9f, 7.8f, 8.6f, 13.5f },
         };
@@ -299,7 +299,7 @@ public partial class Interfaz
         CajaConSombra(r, Crema);
         Rect cab = new Rect(r.x, r.y, r.width, hCab);
         Caja(cab, colCab);
-        Texto(cab, guion.titulo, u * 0.48f, Color.white);
+        Texto(cab, Textos.T(guion.titulo), u * 0.48f, Color.white);
 
         float tv = Mathf.Repeat(Time.time - tTutorial, guion.duracion);
 
@@ -325,9 +325,9 @@ public partial class Interfaz
 
         // botones
         float gap = u * 0.3f, bw = (r.width - gap * 3f) / 2f, bh = u * 1.15f;
-        if (Boton(new Rect(r.x + gap, yy, bw, bh), Crema, SpriteFactory.IcoReiniciar, "Ver de nuevo", MarronTexto))
+        if (Boton(new Rect(r.x + gap, yy, bw, bh), Crema, SpriteFactory.IcoReiniciar, Textos.T("tutorial.again"), MarronTexto))
             tTutorial = Time.time;
-        if (Boton(new Rect(r.x + gap * 2f + bw, yy, bw, bh), Amarillo, SpriteFactory.IcoFlecha, "¡A jugar!", MarronTexto))
+        if (Boton(new Rect(r.x + gap * 2f + bw, yy, bw, bh), Amarillo, SpriteFactory.IcoFlecha, Textos.T("tutorial.play"), MarronTexto))
             tutorial = false;
 
         GUI.matrix = prev;
@@ -343,7 +343,7 @@ public partial class Interfaz
             float a = Mathf.Clamp01((tv - st.ini) / 0.25f) * Mathf.Clamp01((st.fin - tv) / 0.25f);
             if (i == subs.Length - 1) a = Mathf.Clamp01((tv - st.ini) / 0.25f);
             float desliz = (1f - Ease.OutCubic((tv - st.ini) / 0.3f)) * u * 0.25f;
-            Texto(new Rect(r.x, r.y + desliz, r.width, r.height), st.texto, u * 0.36f,
+            Texto(new Rect(r.x, r.y + desliz, r.width, r.height), Textos.T(st.clave), u * 0.36f,
                 new Color(MarronTexto.r, MarronTexto.g, MarronTexto.b, a), TextAnchor.MiddleCenter, true, false);
         }
     }
@@ -647,7 +647,7 @@ public partial class Interfaz
         Rect cartel = Escalar(new Rect(vw / 2f - vw * 0.32f, vh * 0.42f, vw * 0.64f, vh * 0.22f), Mathf.Max(0.01f, s));
         Caja(new Rect(cartel.x, cartel.y + vTs * 0.06f, cartel.width, cartel.height), new Color(0f, 0f, 0f, 0.3f));
         Caja(cartel, new Color(1f, 0.8f, 0.3f));
-        Texto(cartel, "¡Nivel superado!", cartel.height * 0.42f, Color.white);
+        Texto(cartel, Textos.T("tutorial.cleared"), cartel.height * 0.42f, Color.white);
         for (int i = 0; i < 3; i++)
         {
             float tw = Mathf.Abs(Mathf.Sin(e * 4f + i * 1.7f));

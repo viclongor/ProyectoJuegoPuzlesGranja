@@ -1,4 +1,4 @@
-# ProyectoJuegoPuzlesGranja
+# L'horta
 
 Proyecto Unity del juego en [`tierra/`](tierra/). Versión del editor: **6000.6.9f1**.
 
@@ -12,11 +12,18 @@ El orden de la campaña es **Primavera → Verano → Otoño → Invierno → Ex
 - **Invierno**: 20 niveles sin tierra árida ni piedras muro. Al colocar un cubo se congela y se marca con un copo de nieve: sigue regando, pero no se puede recoger con clic, clic derecho o pulsación larga, ni deshacer para moverlo. Puedes reiniciar el nivel completo si te equivocas; en Supervivencia, el reloj sigue corriendo al reiniciar.
 - **Extra**: 10 niveles más difíciles después de Invierno (de 13 a 18 cubos mínimos). Cada uno combina tierra normal, tierra árida que necesita dos cubos distintos, rocas que no bloquean, piedras muro que sí bloquean y cubos congelados que no se pueden recoger ni deshacer. Reiniciar sí permite volver a empezar. Su estética es un **jardín crepuscular** propio: césped violeta, plantas y cristales de colores, brillos dorados y cubos congelados con un candado, sin nieve ni copos ambientales.
 
-Cada mundo se desbloquea al completar los niveles del anterior. Los diez niveles originales de Verano, Otoño e Invierno conservan sus posiciones; los nuevos se añaden después de ellos. Si ya tenías un guardado de 40 o 50 niveles, se conservan las victorias de cada mundo y se desbloquean los nuevos niveles en orden. El menú principal permite continuar la campaña, entrar en Supervivencia LAN, abrir **Niveles** y **Cerrar juego** (guarda y desconecta la LAN antes de salir). El selector tiene pestañas por mundo; también puedes abrirlo con **L** durante la campaña. Para probar cualquier nivel, pulsa **º** (la tecla a la izquierda del **1**; también funciona **ª** con Shift), desde el menú principal o el selector. Vuelve a pulsar la tecla para bloquear de nuevo los niveles: se conserva el progreso real y las victorias conseguidas, y solo se abre temporalmente el acceso, sin marcar niveles como completados. El selector no muestra un botón de desbloqueo; los mundos y niveles bloqueados se indican con un candado más grande y contrastado. El modo también se guarda al cerrar. En Supervivencia LAN aparecen Verano desde la ronda 4 (4, 8, 12…), Otoño desde la 7 (7, 11, 15…) e Invierno desde la 10 (10, 14, 18…); las demás rondas son de Primavera.
+Cada mundo se desbloquea al completar los niveles del anterior. Los diez niveles originales de Verano, Otoño e Invierno conservan sus posiciones; los nuevos se añaden después de ellos. Si ya tenías un guardado de 40 o 50 niveles, se conservan las victorias de cada mundo y se desbloquean los nuevos niveles en orden. El menú principal permite continuar la campaña, entrar en Supervivencia LAN, abrir **Niveles**, entrar en **Ajustes** y **Cerrar juego** (guarda y desconecta la LAN antes de salir). El selector tiene pestañas por mundo; también puedes abrirlo con **L** durante la campaña. Para probar cualquier nivel, pulsa **º** (la tecla a la izquierda del **1**; también funciona **ª** con Shift), desde el menú principal o el selector. Vuelve a pulsar la tecla para bloquear de nuevo los niveles: se conserva el progreso real y las victorias conseguidas, y solo se abre temporalmente el acceso, sin marcar niveles como completados. El selector no muestra un botón de desbloqueo; los mundos y niveles bloqueados se indican con un candado más grande y contrastado. El modo también se guarda al cerrar. En Supervivencia LAN aparecen Verano desde la ronda 4 (4, 8, 12…), Otoño desde la 7 (7, 11, 15…) e Invierno desde la 10 (10, 14, 18…); las demás rondas son de Primavera.
+
+## Música, sonidos y ajustes
+
+- Hay una pista distinta para **Primavera, Verano, Otoño, Invierno, Extra y Supervivencia online**, además de otra para el menú. La música y los efectos se sintetizan en el juego: no requieren archivos adicionales, Internet ni licencias externas. Los efectos cubren botones, cubos, recoger agua, errores, victoria, deshacer, reiniciar y las rondas online.
+- Abre **Ajustes** desde el menú principal, la barra inferior durante una partida o las pantallas de LAN; en ordenador también puedes usar **Esc**. Puedes cambiar el volumen general, de la música y de los efectos por separado; al poner uno a cero se silencia inmediatamente su canal.
+- Idiomas disponibles: **Español** (predeterminado), **Català** e **English**. El cambio es inmediato y abarca menú, selector, tutoriales, mensajes y modo online; los nombres de jugadores se conservan tal como los escriben.
+- En Linux puedes elegir una resolución disponible y alternar pantalla completa/ventana. En Android se muestra la resolución nativa y puedes elegir una escala de renderizado del **50 %, 75 % o 100 %** para ahorrar batería. Las preferencias se guardan automáticamente y **Restablecer** vuelve a los valores iniciales sin borrar el progreso. El identificador Android se mantiene para conservar la instalación y los guardados; en Linux se importan las preferencias de la versión anterior al cambiar el nombre.
 
 ## Ejecutable para Linux (x86_64)
 
-El paquete contiene el ejecutable, `tierra_Data`, `UnityPlayer.so` y un lanzador `jugar.sh`. Está pensado para Linux de 64 bits Intel/AMD; no es para ARM. Para jugar no hace falta instalar Unity, pero sí un entorno gráfico de escritorio.
+El paquete contiene el ejecutable, `lhorta_Data`, `UnityPlayer.so` y un lanzador `jugar.sh`. Está pensado para Linux de 64 bits Intel/AMD; no es para ARM. Para jugar no hace falta instalar Unity, pero sí un entorno gráfico de escritorio.
 
 ### Compilar en Linux
 
@@ -33,19 +40,19 @@ El paquete contiene el ejecutable, `tierra_Data`, `UnityPlayer.so` y un lanzador
    UNITY_EDITOR='/ruta/a/Unity/Editor/Unity' bash scripts/build-linux.sh
    ```
 
-El resultado es `dist/tierra-linux-x86_64.tar.gz` y su suma SHA-256 en `dist/tierra-linux-x86_64.tar.gz.sha256`. Los archivos generados no se añaden a Git. Si Unity falla, consulta `build/unity-linux.log`.
+El resultado es `dist/lhorta-linux-x86_64.tar.gz` y su suma SHA-256 en `dist/lhorta-linux-x86_64.tar.gz.sha256`. Los archivos generados no se añaden a Git. Si Unity falla, consulta `build/unity-linux.log`.
 
 ### Jugar
 
 Extrae todo el paquete; no copies solo el ejecutable, porque necesita los archivos que están junto a él:
 
 ```bash
-tar -xzf tierra-linux-x86_64.tar.gz
-cd tierra-linux-x86_64
+tar -xzf lhorta-linux-x86_64.tar.gz
+cd lhorta-linux-x86_64
 ./jugar.sh
 ```
 
-También puedes ejecutar `./tierra.x86_64` desde esa misma carpeta. El lanzador acepta argumentos de Unity, por ejemplo `./jugar.sh -screen-fullscreen 0` para iniciar en ventana.
+También puedes ejecutar `./lhorta.x86_64` desde esa misma carpeta. El lanzador acepta argumentos de Unity, por ejemplo `./jugar.sh -screen-fullscreen 0` para iniciar en ventana.
 
 ### Supervivencia en LAN (sin Internet)
 
@@ -59,7 +66,7 @@ El anfitrión debe mantener el juego abierto. Si no se conectan, comprueba que e
 
 Para probar automáticamente una compilación existente con tres procesos (anfitrión y dos clientes), ejecuta `python3 scripts/test-lan.py build/StandaloneLinux64`. La prueba comprueba la unión por código y por IP y que los tres reciban el mismo puzle.
 
-Para comprobar el orden, las soluciones y los mínimos de los 90 niveles, además del menú y la estética de Extra, sin Unity, ejecuta `python3 scripts/test-verano.py`. Con una compilación existente, `python3 scripts/test-verano.py --player build/StandaloneLinux64` también resuelve los 90 niveles en el tablero y comprueba los guardados, la tecla `º` (incluida la alternancia), los candados del selector, el deshacer, los cubos congelados, el reinicio, la victoria y la generación de supervivencia dentro del ejecutable.
+Para comprobar el orden, las soluciones y los mínimos de los 90 niveles, además del menú, la estética de Extra y los ajustes/idiomas/audio, sin Unity, ejecuta `python3 scripts/test-verano.py`. Con una compilación existente, `python3 scripts/test-verano.py --player build/StandaloneLinux64` también resuelve los 90 niveles en el tablero y comprueba los guardados, la tecla `º` (incluida la alternancia), los candados del selector, el deshacer, los cubos congelados, el reinicio, la victoria, la generación de supervivencia y los ajustes/audio dentro del ejecutable.
 
 ### Compilar en GitHub Actions
 
@@ -70,7 +77,7 @@ Para usar el workflow, configura los secretos de Actions en el repositorio (no l
 - Licencia Personal: `UNITY_LICENSE` (contenido del archivo `.ulf`), `UNITY_EMAIL` y `UNITY_PASSWORD`. También se acepta `UNITY_LICENCE` como alias de `UNITY_LICENSE`.
 - Licencia Pro/Plus: `UNITY_SERIAL`, `UNITY_EMAIL` y `UNITY_PASSWORD`.
 
-Si la compilación termina correctamente, descarga el artefacto `tierra-linux-x86_64` desde la ejecución de Actions. GitHub lo descarga como ZIP; extráelo para obtener el `.tar.gz` y el `.sha256`. Puedes verificar la suma con `sha256sum -c tierra-linux-x86_64.tar.gz.sha256` antes de extraer el juego.
+Si la compilación termina correctamente, descarga el artefacto `lhorta-linux-x86_64` desde la ejecución de Actions. GitHub lo descarga como ZIP; extráelo para obtener el `.tar.gz` y el `.sha256`. Puedes verificar la suma con `sha256sum -c lhorta-linux-x86_64.tar.gz.sha256` antes de extraer el juego.
 
 ## APK para Android (ARM64)
 
@@ -78,9 +85,9 @@ El APK está pensado para teléfonos y tabletas **Android 8.0 o superior con pro
 
 ### Compilar en GitHub Actions
 
-El workflow [APK Android](.github/workflows/android.yml) genera `tierra-android-arm64.apk` y su suma SHA-256 al subir cambios de `tierra/` o de los scripts Android a `master` o a la rama de trabajo de Arena. También se puede lanzar manualmente desde **Actions → APK Android → Run workflow** cuando el workflow esté en la rama predeterminada. Usa los mismos secretos de Unity que el workflow de Linux; no se necesita una clave de firma para generar el APK de prueba.
+El workflow [APK Android](.github/workflows/android.yml) genera `lhorta-android-arm64.apk` y su suma SHA-256 al subir cambios de `tierra/` o de los scripts Android a `master` o a la rama de trabajo de Arena. También se puede lanzar manualmente desde **Actions → APK Android → Run workflow** cuando el workflow esté en la rama predeterminada. Usa los mismos secretos de Unity que el workflow de Linux; no se necesita una clave de firma para generar el APK de prueba.
 
-Descarga el artefacto `tierra-android-arm64` y extrae el ZIP de GitHub. El APK se firma con la clave de desarrollo predeterminada de Unity para poder instalarlo directamente; **no es un APK de publicación para Google Play**. Para actualizar una instalación previa, conserva la misma clave de firma.
+Descarga el artefacto `lhorta-android-arm64` y extrae el ZIP de GitHub. El APK se firma con la clave de desarrollo predeterminada de Unity para poder instalarlo directamente; **no es un APK de publicación para Google Play**. Para actualizar una instalación previa, conserva la misma clave de firma.
 
 ### Compilar localmente
 
@@ -93,4 +100,4 @@ Descarga el artefacto `tierra-android-arm64` y extrae el ZIP de GitHub. El APK s
 
    Si el editor no está en una ruta estándar, define `UNITY_EDITOR='/ruta/a/Unity/Editor/Unity'` antes de ejecutar el script.
 
-El resultado es `dist/tierra-android-arm64.apk` y `dist/tierra-android-arm64.apk.sha256`. Puedes validar un APK ya compilado con `python3 scripts/check-android.py ruta/al.apk`; el script comprueba el manifiesto, ARM64/IL2CPP y el permiso de Internet para la LAN. Para instalarlo con ADB, ejecuta `adb install -r dist/tierra-android-arm64.apk`. Si lo instalas desde el teléfono, puede que Android pida permitir la instalación de aplicaciones de esa fuente.
+El resultado es `dist/lhorta-android-arm64.apk` y `dist/lhorta-android-arm64.apk.sha256`. Puedes validar un APK ya compilado con `python3 scripts/check-android.py ruta/al.apk`; el script comprueba el manifiesto, ARM64/IL2CPP y el permiso de Internet para la LAN. Para instalarlo con ADB, ejecuta `adb install -r dist/lhorta-android-arm64.apk`. Si lo instalas desde el teléfono, puede que Android pida permitir la instalación de aplicaciones de esa fuente.

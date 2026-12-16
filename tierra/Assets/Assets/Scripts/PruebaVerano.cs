@@ -35,6 +35,7 @@ sealed class PruebaVerano : MonoBehaviour
             Comprobar(accion != null && quitar != null && posMundo != null && celdaEn != null && lateUpdate != null && update != null && inicio != null,
                 "no se encuentran las acciones o la entrada del tablero");
             Reglas();
+            AjustesYAudio();
             OrdenYMigracion();
             AtajoDesbloqueo();
             CandadosSelector();
@@ -593,6 +594,92 @@ sealed class PruebaVerano : MonoBehaviour
             Resolver(d, soluciones[i]);
             Comprobar(gm.CubosCongelados && !gm.PuedeDeshacer && Tema.Extra && Tema.Invierno && !Tema.Nieve, "hielo y tema propio de extra en " + d.nombre);
         }
+    }
+
+    void AjustesYAudio()
+    {
+        var ui = gm.GetComponent<Interfaz>();
+        Comprobar(Application.productName == "L'horta" && Textos.NombreJuego == "L'horta", "nombre exacto del juego");
+        Comprobar(Textos.Completo(), "traducciones completas de los 90 niveles y de la interfaz");
+        var idioma = Ajustes.Idioma;
+        float general = Ajustes.VolumenGeneral, musica = Ajustes.VolumenMusica, efectos = Ajustes.VolumenEfectos, escala = Ajustes.Escala;
+        bool pantalla = Ajustes.PantallaCompleta;
+        int resolucion = Ajustes.IndiceResolucion;
+        var pistaAnterior = AudioJuego.I.PistaActual;
+        var campoPantalla = typeof(Interfaz).GetField("pantalla", BindingFlags.Instance | BindingFlags.NonPublic);
+        try
+        {
+            Ajustes.CambiarIdioma(Idioma.Catalan);
+            Comprobar(Textos.T("menu.settings") == "Configuració" && Textos.Mundo(Levels.Verano) == "Estiu" && Textos.Nivel(0) == "Primer reg" && Textos.Numero(1.5f) == "1,5", "catalán inmediato");
+            var sup = gm.GetComponent<Supervivencia>();
+            var fijar = typeof(Supervivencia).GetMethod("FijarError", BindingFlags.Instance | BindingFlags.NonPublic);
+            var limpiar = typeof(Supervivencia).GetMethod("LimpiarError", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (fijar != null && limpiar != null) { fijar.Invoke(sup, new object[] { "online.badCode", new object[0] }); Comprobar(sup.Error == Textos.T("online.badCode"), "error LAN en catalán"); }
+            Ajustes.CambiarIdioma(Idioma.Ingles);
+            if (fijar != null && limpiar != null) { Comprobar(sup.Error == Textos.T("online.badCode"), "error LAN actualizado al inglés"); limpiar.Invoke(sup, null); }
+            Comprobar(Textos.T("menu.settings") == "Settings" && Textos.Mundo(Levels.Verano) == "Summer" && Textos.Nivel(0) == "First watering" && Textos.Numero(1.5f) == "1.5", "inglés inmediato");
+            Ajustes.CambiarIdioma(Idioma.Espanol);
+            Comprobar(Textos.T("menu.settings") == "Ajustes" && Textos.Mundo(Levels.Verano) == "Verano" && Textos.Nivel(0) == "Primer riego", "español predeterminado");
+            Ajustes.CambiarIdioma(Idioma.Catalan);
+            Ajustes.CambiarVolumenGeneral(-1f); Ajustes.CambiarVolumenMusica(2f); Ajustes.CambiarVolumenEfectos(0.53f);
+            Comprobar(Ajustes.VolumenGeneral == 0f && Ajustes.VolumenMusica == 1f && Mathf.Approximately(Ajustes.VolumenEfectos, 0.53f), "volúmenes independientes y limitados");
+            Ajustes.CambiarVolumenGeneral(0.31f); Ajustes.CambiarVolumenMusica(0.42f); Ajustes.CambiarEscala(0.75f);
+            Ajustes.CambiarPantallaCompleta(!pantalla);
+            if (Ajustes.CantidadResoluciones > 1) Ajustes.CambiarResolucion(resolucion == 0 ? 1 : -1);
+            int nuevaResolucion = Ajustes.IndiceResolucion;
+            Ajustes.Guardar(); Ajustes.Cargar();
+            Comprobar(Ajustes.Idioma == Idioma.Catalan && Mathf.Approximately(Ajustes.VolumenGeneral, 0.31f) && Mathf.Approximately(Ajustes.VolumenMusica, 0.42f) && Mathf.Approximately(Ajustes.VolumenEfectos, 0.53f), "persistencia de idioma y volúmenes");
+            Comprobar(Mathf.Approximately(Ajustes.Escala, 0.75f) && Ajustes.PantallaCompleta != pantalla && Ajustes.IndiceResolucion == nuevaResolucion, "persistencia de pantalla y resolución");
+            Ajustes.Restablecer();
+            Comprobar(Ajustes.Idioma == Idioma.Espanol && Ajustes.VolumenGeneral == Ajustes.GeneralInicial && Ajustes.VolumenMusica == Ajustes.MusicaInicial && Ajustes.VolumenEfectos == Ajustes.EfectosInicial && Ajustes.Escala == 1f, "restablecer los ajustes");
+            ui.AbrirAjustes();
+            Comprobar(campoPantalla != null && campoPantalla.GetValue(ui).ToString() == "Ajustes", "abrir ajustes");
+            ui.CerrarAjustes();
+            Comprobar(campoPantalla.GetValue(ui).ToString() != "Ajustes", "volver de ajustes");
+            Comprobar(AudioJuego.I != null && gm.GetComponents<AudioSource>().Length >= 3, "fuentes de música y efectos");
+            Comprobar(AudioJuego.ParaMundo(Levels.Primavera) == PistaMusica.Primavera && AudioJuego.ParaMundo(Levels.Verano) == PistaMusica.Verano && AudioJuego.ParaMundo(Levels.Otono) == PistaMusica.Otono && AudioJuego.ParaMundo(Levels.Invierno) == PistaMusica.Invierno && AudioJuego.ParaMundo(Levels.Extra) == PistaMusica.Extra, "música asignada a los cinco mundos");
+            var huellas = new System.Collections.Generic.HashSet<long>();
+            foreach (PistaMusica pista in Enum.GetValues(typeof(PistaMusica)))
+            {
+                AudioJuego.Musica(pista);
+                Comprobar(AudioJuego.I.PistaActual == pista, "selección de pista " + pista);
+                var clip = AudioJuego.CrearMusica(pista);
+                Comprobar(clip != null && clip.channels == 1 && clip.frequency == AudioJuego.Frecuencia && clip.length > 10f, "clip de música " + pista);
+                long firma = FirmaAudio(clip);
+                Comprobar(firma != 0 && huellas.Add(firma), "música distinta: " + pista);
+                Destroy(clip);
+            }
+            foreach (Sonido sonido in Enum.GetValues(typeof(Sonido)))
+            {
+                var clip = AudioJuego.CrearEfecto(sonido);
+                Comprobar(clip != null && clip.length > 0.1f && FirmaAudio(clip) != 0, "efecto audible: " + sonido);
+                Destroy(clip);
+            }
+        }
+        finally
+        {
+            Ajustes.CambiarIdioma(idioma); Ajustes.CambiarVolumenGeneral(general); Ajustes.CambiarVolumenMusica(musica); Ajustes.CambiarVolumenEfectos(efectos);
+            Ajustes.CambiarEscala(escala); Ajustes.CambiarPantallaCompleta(pantalla);
+            Ajustes.CambiarResolucion(resolucion - Ajustes.IndiceResolucion);
+            Ajustes.Guardar(); AudioJuego.Musica(pistaAnterior);
+        }
+        Debug.Log("AJUSTES_TEST_OK 3 idiomas, 7 pistas y 10 efectos");
+    }
+
+    static long FirmaAudio(AudioClip clip)
+    {
+        var datos = new float[Mathf.Min(2048, clip.samples)];
+        if (!clip.GetData(datos, 0)) return 0;
+        long firma = 0; float energia = 0f;
+        unchecked
+        {
+            for (int i = 0; i < datos.Length; i++)
+            {
+                firma = firma * 31 + Mathf.RoundToInt(datos[i] * 1000000f);
+                energia += Mathf.Abs(datos[i]);
+            }
+        }
+        return energia > 0.1f ? firma : 0;
     }
 
     static void Supervivencia()

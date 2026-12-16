@@ -81,7 +81,7 @@ jobs:
         with:
           projectPath: tierra
           targetPlatform: StandaloneLinux64
-          buildName: tierra
+          buildName: lhorta
           buildsPath: build
           buildMethod: PuzleCultivos.Build.LinuxBuild.Build
           versioning: None
@@ -143,10 +143,10 @@ jobs:
       - name: Publicar el paquete como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: tierra-linux-x86_64
+          name: lhorta-linux-x86_64
           path: |
-            dist/tierra-linux-x86_64.tar.gz
-            dist/tierra-linux-x86_64.tar.gz.sha256
+            dist/lhorta-linux-x86_64.tar.gz
+            dist/lhorta-linux-x86_64.tar.gz.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 30

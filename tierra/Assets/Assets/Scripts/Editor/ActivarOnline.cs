@@ -41,7 +41,7 @@ static class ActivarOnline
         }
     }
 
-    [MenuItem("Puzle de Cultivos/Comprobar modo online")]
+    [MenuItem("L'horta/Comprobar modo online")]
     static void Comprobar()
     {
         bool? paquetes = PaquetesDeclarados();
@@ -61,8 +61,8 @@ static class ActivarOnline
         }
         if (cambiado)
             Debug.Log(hayPaquetes
-                ? "Puzle de Cultivos: paquetes de red encontrados, modo Supervivencia LAN ACTIVADO."
-                : "Puzle de Cultivos: faltan los paquetes de red, modo Supervivencia LAN desactivado.");
+                ? "L'horta: paquetes de red encontrados, modo Supervivencia LAN ACTIVADO."
+                : "L'horta: faltan los paquetes de red, modo Supervivencia LAN desactivado.");
     }
 
     static string Leer(BuildTargetGroup g)

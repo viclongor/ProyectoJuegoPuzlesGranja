@@ -49,11 +49,31 @@ public class Supervivencia : MonoBehaviour
     public string Direccion { get; private set; }
     public bool TieneVariasDirecciones { get { return direcciones != null && direcciones.Length > 1; } }
     public bool EsAnfitrion { get; private set; }
-    public string Error { get; private set; }
+    public string Error
+    {
+        get { return string.IsNullOrEmpty(errorCodigo) ? (errorLegacy ?? "") : Textos.T(errorCodigo, errorValores ?? new object[0]); }
+    }
     public int Ronda { get; private set; }
     public float TiempoTotal { get; private set; }
-    public string TextoResultados { get; private set; }
-    public string TextoFinal { get; private set; }
+    public string TextoResultados
+    {
+        get
+        {
+            if (resultadoCodigo == "OK") return Textos.T("online.allSolved");
+            if (resultadoCodigo == "LOSE") return Textos.T("online.loseLife", resultadoNombres);
+            return resultadoLegacy ?? "";
+        }
+    }
+    public string TextoFinal
+    {
+        get
+        {
+            if (finalCodigo == "WIN") return Textos.T("online.winner", finalNombre);
+            if (finalCodigo == "TIE") return Textos.T("online.tie", finalRonda);
+            if (finalCodigo == "SOLO") return Textos.T("online.soloResult", finalRonda);
+            return finalLegacy ?? "";
+        }
+    }
     public ulong MiId { get; private set; }
     public readonly List<JugadorInfo> Jugadores = new List<JugadorInfo>();
 
@@ -82,7 +102,10 @@ public class Supervivencia : MonoBehaviour
     // ---------- Interno ----------
     float tInicioRonda;     // cuándo empieza a correr el tiempo (después de la cuenta atrás)
     bool yoTermine;
-    string miNombre = "Jugador";
+    string miNombre;
+    string resultadoCodigo, resultadoNombres, resultadoLegacy, finalCodigo, finalNombre, finalLegacy, errorCodigo, errorLegacy;
+    object[] errorValores;
+    int finalRonda, ultimoConteo;
     string[] direcciones = new string[0];
     int indiceDireccion;
 
@@ -96,12 +119,21 @@ public class Supervivencia : MonoBehaviour
     void Awake()
     {
         I = this;
-        Codigo = ""; Direccion = ""; Error = ""; TextoResultados = ""; TextoFinal = "";
+        Codigo = ""; Direccion = ""; LimpiarError(); miNombre = Textos.T("online.playerDefault"); LimpiarTextos();
     }
 
     void Start()
     {
         PruebaLan.Iniciar(this);
+    }
+
+    void LimpiarError() { errorCodigo = errorLegacy = ""; errorValores = null; }
+    void FijarError(string clave, params object[] valores) { errorCodigo = clave; errorValores = valores; errorLegacy = ""; }
+
+    void LimpiarTextos()
+    {
+        resultadoCodigo = resultadoNombres = resultadoLegacy = finalCodigo = finalNombre = finalLegacy = "";
+        finalRonda = 0; ultimoConteo = 0;
     }
 
     public void SiguienteDireccion()
@@ -126,12 +158,12 @@ public class Supervivencia : MonoBehaviour
 
     static string Limpiar(string s)
     {
-        if (string.IsNullOrEmpty(s)) return "Jugador";
+        if (string.IsNullOrEmpty(s)) return Textos.T("online.playerDefault");
         var sb = new System.Text.StringBuilder();
         foreach (char c in s.Trim())
             if (c != '|' && c != ';' && c != ',' && c != '/' && !char.IsControl(c)) sb.Append(c);
         string r = sb.ToString();
-        if (r.Length == 0) r = "Jugador";
+        if (r.Length == 0) r = Textos.T("online.playerDefault");
         return r.Length > 12 ? r.Substring(0, 12) : r;
     }
 
@@ -155,10 +187,16 @@ public class Supervivencia : MonoBehaviour
         // --- lado de cada jugador ---
         if (Estado == EstadoOnline.Jugando)
         {
+            if (Fase == FaseRonda.CuentaAtras)
+            {
+                int cuenta = Mathf.CeilToInt(SegundosCuentaAtras);
+                if (cuenta > 0 && cuenta != ultimoConteo) { ultimoConteo = cuenta; AudioJuego.Reproducir(Sonido.Cuenta); }
+            }
             if (Fase == FaseRonda.CuentaAtras && Time.time >= tInicioRonda)
             {
                 Fase = YoVivo ? FaseRonda.Jugando : FaseRonda.Esperando;
                 gm.Bloqueado = !YoVivo;
+                AudioJuego.Reproducir(Sonido.InicioRonda);
             }
             if (Fase == FaseRonda.Jugando && !yoTermine && TiempoRestante <= 0f)
             {
@@ -230,8 +268,9 @@ public class Supervivencia : MonoBehaviour
             if (j.vidas <= 0) j.rondaEliminado = Ronda;
         }
         EmitirJugadores();
-        string texto = pierden.Count == 0 ? "¡Todos lo han resuelto a tiempo!" : "Pierden una vida: " + string.Join(", ", pierden.ToArray());
-        EnviarATodos("RESUL|" + Ronda + "|" + texto);
+        string nombres = string.Join(", ", pierden.ToArray());
+        string texto = pierden.Count == 0 ? Textos.En(Idioma.Espanol, "online.allSolved") : Textos.En(Idioma.Espanol, "online.loseLife", nombres);
+        EnviarATodos("RESUL|" + Ronda + "|" + texto + "|" + (pierden.Count == 0 ? "OK" : "LOSE") + "|" + string.Join(",", pierden.ToArray()));
 
         int vivos = 0;
         foreach (var j in Jugadores) if (j.Vivo) vivos++;
@@ -243,12 +282,14 @@ public class Supervivencia : MonoBehaviour
     void TerminarPartida()
     {
         var vivos = Jugadores.FindAll(j => j.Vivo);
-        string texto;
-        if (jugadoresAlEmpezar > 1)
-            texto = vivos.Count == 1 ? "¡" + vivos[0].nombre + " gana!" : "¡Empate! Nadie sobrevive a la ronda " + Ronda;
+        string texto, codigo, dato;
+        if (jugadoresAlEmpezar > 1 && vivos.Count == 1)
+        { codigo = "WIN"; dato = vivos[0].nombre; texto = Textos.En(Idioma.Espanol, "online.winner", dato); }
+        else if (jugadoresAlEmpezar > 1)
+        { codigo = "TIE"; dato = Ronda.ToString(Inv); texto = Textos.En(Idioma.Espanol, "online.tie", Ronda); }
         else
-            texto = "Has llegado a la ronda " + Ronda;
-        EnviarATodos("GANA|" + texto);
+        { codigo = "SOLO"; dato = Ronda.ToString(Inv); texto = Textos.En(Idioma.Espanol, "online.soloResult", Ronda); }
+        EnviarATodos("GANA|" + texto + "|" + codigo + "|" + dato);
     }
 
     void EmitirJugadores()
@@ -320,7 +361,7 @@ public class Supervivencia : MonoBehaviour
                 TiempoTotal = float.Parse(p[3], Inv);
                 var puzle = new LevelData
                 {
-                    nombre = "Ronda " + Ronda,
+                    nombre = Textos.T("common.round", Ronda),
                     cubos = int.Parse(p[2], Inv),
                     mundo = int.Parse(p[4], Inv),
                     filas = p[5].Split('/'),
@@ -331,7 +372,8 @@ public class Supervivencia : MonoBehaviour
                 yoTermine = !YoVivo;
                 YoResolvi = false;
                 MisSegundos = 0f;
-                TextoResultados = "";
+                resultadoCodigo = resultadoNombres = resultadoLegacy = finalCodigo = finalNombre = finalLegacy = "";
+                finalRonda = 0; ultimoConteo = 0;
                 ui.CerrarMenus();
                 gm.CargarPuzle(puzle);
                 gm.Bloqueado = true;
@@ -340,7 +382,12 @@ public class Supervivencia : MonoBehaviour
             case "RESUL":   // fin de ronda
                 if (p.Length < 3) break;
                 Fase = FaseRonda.Resultados;
-                TextoResultados = p[2];
+                resultadoLegacy = p[2]; resultadoCodigo = p.Length > 3 ? p[3] : "";
+                resultadoNombres = p.Length > 4 ? p[4].Replace(",", ", ") : "";
+                if (resultadoCodigo.Length == 0 && p[2] == Textos.En(Idioma.Espanol, "online.allSolved")) resultadoCodigo = "OK";
+                if (resultadoCodigo.Length == 0 && p[2].StartsWith("Pierden una vida: ", System.StringComparison.Ordinal))
+                { resultadoCodigo = "LOSE"; resultadoNombres = p[2].Substring("Pierden una vida: ".Length); }
+                AudioJuego.Reproducir(Sonido.FinRonda);
                 gm.Bloqueado = true;
                 break;
 
@@ -348,7 +395,14 @@ public class Supervivencia : MonoBehaviour
                 if (p.Length < 2) break;
                 Estado = EstadoOnline.Fin;
                 Fase = FaseRonda.Ninguna;
-                TextoFinal = p[1];
+                finalLegacy = p[1]; finalCodigo = p.Length > 2 ? p[2] : ""; finalNombre = p.Length > 3 ? p[3] : "";
+                if (finalCodigo == "TIE" || finalCodigo == "SOLO") int.TryParse(finalNombre, NumberStyles.Integer, Inv, out finalRonda);
+                if (finalCodigo.Length == 0 && p[1].StartsWith("¡Empate! Nadie sobrevive a la ronda ", System.StringComparison.Ordinal))
+                { finalCodigo = "TIE"; int.TryParse(p[1].Substring("¡Empate! Nadie sobrevive a la ronda ".Length), NumberStyles.Integer, Inv, out finalRonda); }
+                if (finalCodigo.Length == 0 && p[1].StartsWith("Has llegado a la ronda ", System.StringComparison.Ordinal))
+                { finalCodigo = "SOLO"; int.TryParse(p[1].Substring("Has llegado a la ronda ".Length), NumberStyles.Integer, Inv, out finalRonda); }
+                if (finalCodigo.Length == 0 && p[1].Length > 7 && p[1].StartsWith("¡", System.StringComparison.Ordinal) && p[1].EndsWith(" gana!", System.StringComparison.Ordinal))
+                { finalCodigo = "WIN"; finalNombre = p[1].Substring(1, p[1].Length - 7); }
                 gm.Bloqueado = true;
                 break;
         }
@@ -369,8 +423,8 @@ public class Supervivencia : MonoBehaviour
         YoResolvi = false;
         MisSegundos = 0f;
         yoTermine = false;
-        TextoResultados = "";
-        TextoFinal = "";
+        LimpiarTextos();
+        LimpiarError();
         Jugadores.Clear();
         rondaAbierta = false;
         tProximaRonda = -1f;
@@ -394,7 +448,7 @@ public class Supervivencia : MonoBehaviour
     void AsegurarNetworkManager()
     {
         if (nm != null && nm.ShutdownInProgress)
-            throw new System.Exception("La sala anterior aún se está cerrando. Espera unos segundos y vuelve a intentarlo.");
+            throw new System.Exception("online.closing");
         if (NetworkManager.Singleton != null)
         {
             nm = NetworkManager.Singleton;
@@ -427,7 +481,7 @@ public class Supervivencia : MonoBehaviour
     public void CrearSala(string nombre)
     {
         if (Estado != EstadoOnline.Inactivo) return;
-        Error = "";
+        LimpiarError();
         miNombre = Limpiar(nombre);
         try
         {
@@ -435,7 +489,7 @@ public class Supervivencia : MonoBehaviour
             transporte.SetConnectionData("0.0.0.0", RedLan.Puerto, "0.0.0.0");
             EsAnfitrion = true;
             aprobados.Clear();
-            if (!nm.StartHost()) throw new System.Exception("No se pudo abrir el puerto UDP " + RedLan.Puerto + ". Comprueba que no haya otra sala abierta en este equipo y que el cortafuegos lo permita.");
+            if (!nm.StartHost()) throw new System.Exception("online.portBusy");
             RegistrarMensajes();
             MiId = nm.LocalClientId;
             direcciones = RedLan.DireccionesLocales();
@@ -448,17 +502,19 @@ public class Supervivencia : MonoBehaviour
         }
         catch (System.Exception e)
         {
-            FallarConexion("No se pudo crear la sala LAN: " + e.Message);
+            if (e.Message == "online.closing") FallarConexion("online.closing");
+            else if (e.Message == "online.portBusy") FallarConexion("online.portBusy", RedLan.Puerto);
+            else FallarConexion("online.createFail", e.Message);
         }
     }
 
     public void Unirse(string codigo, string nombre)
     {
         if (Estado != EstadoOnline.Inactivo) return;
-        Error = "";
+        LimpiarError();
         if (!RedLan.IntentarDireccion(codigo, out string ip))
         {
-            Error = "Escribe el código de 7 caracteres o la IP del anfitrión (ej. 192.168.1.42).";
+            FijarError("online.badCode");
             return;
         }
         miNombre = Limpiar(nombre);
@@ -472,7 +528,7 @@ public class Supervivencia : MonoBehaviour
             conectadoAntes = false;
             inicioConexion = Time.realtimeSinceStartup;
             proximoHola = 0f;
-            if (!nm.StartClient()) throw new System.Exception("No se pudo iniciar la conexión LAN.");
+            if (!nm.StartClient()) throw new System.Exception("online.startFail");
             RegistrarMensajes();
             Direccion = ip;
             Codigo = RedLan.Codigo(ip);
@@ -481,7 +537,9 @@ public class Supervivencia : MonoBehaviour
         }
         catch (System.Exception e)
         {
-            FallarConexion("No se pudo entrar en la sala: " + e.Message);
+            if (e.Message == "online.closing") FallarConexion("online.closing");
+            else if (e.Message == "online.startFail") FallarConexion("online.startFail");
+            else FallarConexion("online.joinFail", e.Message);
         }
     }
 
@@ -505,7 +563,7 @@ public class Supervivencia : MonoBehaviour
     {
         CerrarRed(true);
         Reiniciar();
-        Error = "";
+        LimpiarError();
     }
 
     void CerrarRed(bool apagar)
@@ -518,12 +576,12 @@ public class Supervivencia : MonoBehaviour
         if (apagar && nm != null && nm.IsListening && !nm.ShutdownInProgress) nm.Shutdown();
     }
 
-    void FallarConexion(string mensaje)
+    void FallarConexion(string clave, params object[] valores)
     {
         bool estabaJugando = Estado == EstadoOnline.Jugando || Estado == EstadoOnline.Fin;
         CerrarRed(true);
         Reiniciar();
-        Error = mensaje;
+        FijarError(clave, valores);
         if (estabaJugando && gm != null) gm.VolverModoNormal();
         if (ui != null) ui.AbrirOnline();
     }
@@ -547,7 +605,7 @@ public class Supervivencia : MonoBehaviour
             }
             if (Time.realtimeSinceStartup - inicioConexion >= TiempoConexion)
             {
-                FallarConexion("No se pudo conectar. Comprueba el código o IP, que el anfitrión haya creado la sala y que ambos estén en la misma red. Permite UDP " + RedLan.Puerto + " en el cortafuegos.");
+                FallarConexion("online.timeoutConnect", RedLan.Puerto);
             }
         }
     }
@@ -579,8 +637,8 @@ public class Supervivencia : MonoBehaviour
     void AlFallarTransporte()
     {
         if (Estado == EstadoOnline.Inactivo) return;
-        if (EsAnfitrion) FallarConexion("No se pudo abrir la sala LAN. Comprueba que el puerto UDP " + RedLan.Puerto + " esté libre y permitido en el cortafuegos.");
-        else FallarConexion("No se pudo conectar con el anfitrión. Comprueba la IP y el puerto UDP " + RedLan.Puerto + ".");
+        if (EsAnfitrion) FallarConexion("online.transportHost", RedLan.Puerto);
+        else FallarConexion("online.transportClient", RedLan.Puerto);
     }
 
     void AlDesconectarCliente(ulong id)
@@ -590,7 +648,7 @@ public class Supervivencia : MonoBehaviour
             aprobados.Remove(id);
             if (id == MiId)
             {
-                if (Estado != EstadoOnline.Inactivo) FallarConexion("Se cerró la conexión del anfitrión.");
+                if (Estado != EstadoOnline.Inactivo) FallarConexion("online.hostClosed");
                 return;
             }
             var j = Buscar(id);
@@ -604,11 +662,11 @@ public class Supervivencia : MonoBehaviour
         if (Estado == EstadoOnline.Inactivo) return;
         string razon = nm.DisconnectReason;
         if (!string.IsNullOrEmpty(razon) && razon.IndexOf("La sala está llena", System.StringComparison.OrdinalIgnoreCase) >= 0)
-            FallarConexion(SalaLlena);
+            FallarConexion("online.full");
         else if (aprobadoCliente)
-            FallarConexion("Se perdió la conexión con el anfitrión.");
+            FallarConexion("online.lost");
         else
-            FallarConexion("No se pudo entrar en la sala. Comprueba el código o IP y que el anfitrión tenga la sala abierta en la misma red.");
+            FallarConexion("online.joinCheck");
     }
 
     void AlRecibir(ulong emisor, FastBufferReader lector)
@@ -653,9 +711,8 @@ public class Supervivencia : MonoBehaviour
     }
 #else
     // Sin los paquetes de red: el menú lo explica y no hace nada más.
-    const string FaltanPaquetes = "Esta compilación no incluye el modo online. Usa una versión actualizada del juego (ver README.md).";
-    public void CrearSala(string nombre) { Error = FaltanPaquetes; }
-    public void Unirse(string codigo, string nombre) { Error = FaltanPaquetes; }
+    public void CrearSala(string nombre) { FijarError("online.missing"); }
+    public void Unirse(string codigo, string nombre) { FijarError("online.missing"); }
     public void Salir() { Reiniciar(); }
     void EnviarATodos(string msg) { Procesar(MiId, msg); }
     void EnviarAlAnfitrion(string msg) { Procesar(MiId, msg); }

@@ -71,7 +71,7 @@ jobs:
         with:
           projectPath: tierra
           targetPlatform: Android
-          buildName: tierra
+          buildName: lhorta
           buildsPath: build
           buildMethod: PuzleCultivos.Build.AndroidBuild.Build
           versioning: None
@@ -114,15 +114,15 @@ jobs:
           PY
 
       - name: Validar y preparar el APK
-        run: bash scripts/build-android.sh --package-only build/Android/tierra.apk
+        run: bash scripts/build-android.sh --package-only build/Android/lhorta.apk
 
       - name: Publicar el APK como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: tierra-android-arm64
+          name: lhorta-android-arm64
           path: |
-            dist/tierra-android-arm64.apk
-            dist/tierra-android-arm64.apk.sha256
+            dist/lhorta-android-arm64.apk
+            dist/lhorta-android-arm64.apk.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 30

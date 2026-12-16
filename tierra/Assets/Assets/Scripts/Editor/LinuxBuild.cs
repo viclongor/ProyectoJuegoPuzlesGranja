@@ -27,7 +27,7 @@ namespace PuzleCultivos.Build
                 string output = GetArgument("-customBuildPath");
                 if (string.IsNullOrEmpty(output))
                     output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "build",
-                        "StandaloneLinux64", "tierra.x86_64"));
+                        "StandaloneLinux64", "lhorta.x86_64"));
 
                 if (string.IsNullOrEmpty(Path.GetExtension(output)))
                     output += ".x86_64";

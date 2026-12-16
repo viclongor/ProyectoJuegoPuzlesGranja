@@ -2,6 +2,7 @@
 """Comprueba la campaña de 90 niveles, el menú y sus reglas y, opcionalmente, ejecuta Unity."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -350,7 +351,7 @@ def estaticas():
             comprobar(resultado == cubos, f"{nombre}: mínimo {resultado}, esperado {cubos}")
     comprobar(alcanza([".#."], (0, 0), (2, 0)), "Las rocas normales no bloquean el agua")
     interfaz_estatica()
-    print("MUNDOS ESTÁTICO OK: 90 niveles; 20 por mundo, 10 extra; soluciones y mínimos, menú, selector y estética propia de Extra.", flush=True)
+    print("MUNDOS ESTÁTICO OK: 90 niveles; 20 por mundo, 10 extra; soluciones y mínimos, menú, selector, estética de Extra, ajustes e idiomas/audio.", flush=True)
 
 
 def interfaz_estatica():
@@ -361,8 +362,8 @@ def interfaz_estatica():
     tema = (scripts / "Tema.cs").read_text()
     fondo = (scripts / "Fondo.cs").read_text()
     tutorial = (scripts / "Interfaz.Tutorial.cs").read_text()
-    for etiqueta in ('"Jugar"', '"Supervivencia online"', '"Niveles"', '"Cerrar juego"'):
-        comprobar(etiqueta in menu, f"El menú principal debe mostrar {etiqueta}")
+    for clave in ("menu.play", "menu.online", "menu.levels", "menu.settings", "menu.exit"):
+        comprobar(f'Textos.T("{clave}")' in menu, f"El menú principal debe mostrar {clave}")
     for etiqueta in ('"Bloquear niveles"', '"Desbloquear niveles"'):
         comprobar(etiqueta not in menu and etiqueta not in interfaz, f"El menú y el selector no deben mostrar {etiqueta}")
     comprobar('CerrarJuego();' in menu or ')) CerrarJuego();' in menu, "El botón de salida debe llamar al cierre real")
@@ -379,6 +380,60 @@ def interfaz_estatica():
     comprobar('Tema.Nieve' in fondo and 'SpriteFactory.BrilloExtra' in fondo and 'SpriteFactory.Copo' in fondo, "El fondo diferencia brillos de Extra y copos de Invierno")
     comprobar('datos.extra ? SpriteFactory.BrilloExtra.texture' in interfaz, "La transición de Extra no debe mostrar copos")
     comprobar('g.extra ? SpriteFactory.RocaExtra' in tutorial and 'g.extra ? SpriteFactory.HieloExtra' in tutorial and 'g.extra ? SpriteFactory.CultivoExtra' in tutorial, "El tutorial de Extra usa sus propios gráficos")
+    ajustes_estaticos(scripts)
+
+
+def ajustes_estaticos(scripts):
+    textos = (scripts / "Textos.cs").read_text()
+    menu = (scripts / "Interfaz.Menu.cs").read_text()
+    interfaz = (scripts / "Interfaz.cs").read_text()
+    ajustes = (scripts / "Ajustes.cs").read_text()
+    panel = (scripts / "Interfaz.Ajustes.cs").read_text()
+    audio = (scripts / "AudioJuego.cs").read_text()
+    gm = (scripts / "GameManager.cs").read_text()
+    sup = (scripts / "Supervivencia.cs").read_text()
+    tutorial = (scripts / "Interfaz.Tutorial.cs").read_text()
+    patron = r'^\s*\{\s*"([^"\n]+)",\s*new\[\]\s*\{\s*("(?:\\.|[^"\\])*")\s*,\s*("(?:\\.|[^"\\])*")\s*,\s*("(?:\\.|[^"\\])*")\s*\}\s*\},'
+    entradas = re.findall(patron, textos, re.M)
+    claves = {entrada[0]: [json.loads(x) for x in entrada[1:]] for entrada in entradas}
+    comprobar(len(claves) == len(entradas) and len(claves) >= 140, "el diccionario no tiene claves duplicadas y contiene todos los textos")
+    comprobar(all(len(v) == 3 and all(x.strip() for x in v) for v in claves.values()), "cada texto tiene español, catalán e inglés")
+    for clave, valores in claves.items():
+        comprobar(len(set(tuple(re.findall(r'\{\d+\}', valor)) for valor in valores)) == 1, f"los marcadores de {clave} coinciden en los tres idiomas")
+    for codigo in (menu, interfaz, panel, gm, sup, tutorial):
+        for clave in set(re.findall(r'"((?:menu|common|hint|msg|win|selector|tutorial|online|settings)\.[A-Za-z0-9]+)"', codigo)):
+            comprobar(clave in claves, f"falta traducción de {clave}")
+    for nombre in ('nivelesCa', 'nivelesEn'):
+        bloque = re.search(r'static readonly string\[\] ' + nombre + r' =\s*\{(.*?)\};', textos, re.S)
+        comprobar(bloque is not None, f"falta {nombre}")
+        nombres = [json.loads(x) for x in re.findall(r'"(?:\\.|[^"\\])*"', bloque.group(1))]
+        comprobar(len(nombres) == 90 and len(set(nombres)) == 90 and all(nombres), f"{nombre} debe traducir los 90 niveles")
+    comprobar(claves['menu.play'] == ['Jugar', 'Jugar', 'Play'] and claves['menu.settings'] == ['Ajustes', 'Configuració', 'Settings'], "menú traducido")
+    comprobar(claves['online.allSolved'] == ['¡Todos lo han resuelto a tiempo!', 'Tots ho han resolt a temps!', 'Everyone solved it in time!'], "resultados online traducidos")
+    comprobar('NombreJuego = "L\'horta"' in textos and menu.count('Textos.NombreJuego') == 2, "marca exacta en el menú y los textos")
+    proyecto = (scripts.parents[2] / 'ProjectSettings' / 'ProjectSettings.asset').read_text()
+    comprobar('productName: "L\'horta"' in proyecto and 'Android: com.viclongor.tierra' in proyecto, "nombre Unity exacto e identificador Android conservado")
+    for clave in ('ClaveIdioma', 'ClaveGeneral', 'ClaveMusica', 'ClaveEfectos', 'ClaveAncho', 'ClaveAlto', 'ClavePantalla', 'ClaveEscala'):
+        comprobar(clave in ajustes and 'PlayerPrefs.' in ajustes, f"preferencia persistente {clave}")
+    for metodo in ('CambiarIdioma', 'CambiarVolumenGeneral', 'CambiarVolumenMusica', 'CambiarVolumenEfectos', 'CambiarResolucion', 'CambiarPantallaCompleta', 'SiguienteEscala', 'Restablecer'):
+        comprobar(metodo in ajustes and 'PlayerPrefs.Save()' in ajustes, f"ajuste disponible {metodo}")
+    comprobar('Screen.SetResolution' in ajustes and 'pipeline.renderScale = Escala' in ajustes and 'Application.isMobilePlatform' in panel, "resolución de escritorio y escala móvil")
+    for clave in ('settings.master', 'settings.music', 'settings.effects', 'settings.language', 'settings.resolution', 'settings.fullscreen', 'settings.scale', 'settings.reset', 'settings.done'):
+        comprobar(clave in panel and clave in claves, f"control visible {clave}")
+    comprobar('GUI.HorizontalSlider' in panel and 'for (int i = 0; i < 3; i++)' in panel and 'Ajustes.CambiarIdioma' in panel, "sliders de volumen y tres idiomas")
+    comprobar('Pantalla.Ajustes' in interfaz and 'AbrirAjustes();' in interfaz and 'CerrarAjustes();' in interfaz and 'AbrirAjustes();' in menu, "ajustes accesibles desde el menú y el juego")
+    pistas = ('Menu', 'Primavera', 'Verano', 'Otono', 'Invierno', 'Extra', 'Online')
+    comprobar(all(pista in audio for pista in pistas) and len(set(re.findall(r'bpm = ([0-9.]+)f', audio))) == 7, "siete pistas con ritmos distintos")
+    comprobar(all('case Levels.' + mundo in audio for mundo in ('Verano', 'Otono', 'Invierno', 'Extra')) and 'PistaMusica.Primavera' in audio, "cada mundo tiene su pista")
+    comprobar('AudioJuego.Musica(PistaMusica.Menu)' in menu and 'AudioJuego.Musica(PistaMusica.Online)' in gm and 'AudioJuego.Musica(PistaMusica.Online)' in menu, "música del menú y online")
+    for efecto in ('Boton', 'Cubo', 'Recoger', 'Error', 'Victoria', 'Reiniciar', 'Deshacer', 'Cuenta', 'InicioRonda', 'FinRonda'):
+        comprobar('case Sonido.' + efecto in audio and 'Sonido.' + efecto in interfaz + gm + sup, f"efecto conectado: {efecto}")
+    comprobar('AudioClip.Create' in audio and 'PlayOneShot' in audio and 'fuenteA' in audio and 'fuenteB' in audio and 'Ajustes.VolumenGeneral' in audio, "audio sintetizado, efectos y mezcla de volúmenes")
+    comprobar('FijarError("online.badCode")' in sup and 'FallarConexion("online.full")' in sup, "los errores LAN se traducen al cambiar idioma")
+    comprobar('"RESUL|"' in sup and '"GANA|"' in sup and '"RONDA|"' in sup and '"HOLA|"' in sup and '"HECHO|"' in sup and '"JUG|"' in sup, "las claves del protocolo LAN no se traducen")
+    for archivo in ('Textos', 'Ajustes', 'AudioJuego', 'Interfaz.Ajustes'):
+        comprobar((scripts / (archivo + '.cs.meta')).is_file(), f"falta .meta de {archivo}")
+
 
 
 def contenido(path):
@@ -390,10 +445,10 @@ def contenido(path):
 
 def ejecutable(build, timeout, logs):
     build = build.resolve()
-    juego = next((build / nombre for nombre in ("tierra.x86_64", "tierra") if (build / nombre).is_file()), None)
+    juego = next((build / nombre for nombre in ("lhorta.x86_64", "lhorta", "tierra.x86_64", "tierra") if (build / nombre).is_file()), None)
     if juego is None:
-        raise RuntimeError(f"No se encontró tierra.x86_64 en {build}")
-    logs = (logs or Path(tempfile.mkdtemp(prefix="tierra-verano-test-"))).resolve()
+        raise RuntimeError(f"No se encontró lhorta.x86_64 en {build}")
+    logs = (logs or Path(tempfile.mkdtemp(prefix="lhorta-verano-test-"))).resolve()
     logs.mkdir(parents=True, exist_ok=True)
     log, salida = logs / "verano.log", logs / "verano.stdout.log"
     if log.exists(): log.unlink()
@@ -412,12 +467,12 @@ def ejecutable(build, timeout, logs):
             texto = contenido(log) + contenido(salida)
             if "MUNDOS_TEST_FAIL" in texto:
                 raise RuntimeError(next(linea for linea in texto.splitlines() if "MUNDOS_TEST_FAIL" in linea))
-            if "MUNDOS_TEST_OK 90" in texto:
+            if "MUNDOS_TEST_OK 90" in texto and "AJUSTES_TEST_OK" in texto:
                 try:
                     proceso.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     pass
-                print("MUNDOS UNITY OK: 90 niveles resueltos; guardados, menú, alternancia de desbloqueo, estética de Extra, hielo, reinicio y supervivencia.", flush=True)
+                print("MUNDOS UNITY OK: 90 niveles resueltos; guardados, menú, alternancia de desbloqueo, estética de Extra, hielo, reinicio, supervivencia, ajustes y audio.", flush=True)
                 return
             if proceso.poll() is not None:
                 raise RuntimeError(f"El ejecutable terminó sin resultado (código {proceso.returncode})")
@@ -442,7 +497,7 @@ def ejecutable(build, timeout, logs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--player", type=Path, help="Directorio con tierra.x86_64; ejecuta también la prueba en Unity")
+    parser.add_argument("--player", type=Path, help="Directorio con lhorta.x86_64; ejecuta también la prueba en Unity")
     parser.add_argument("--solo-unity", action="store_true", help="Omite la comprobación estática si ya se ejecutó por separado")
     parser.add_argument("--timeout", type=int, default=240)
     parser.add_argument("--logs", type=Path, help="Directorio opcional para el log del ejecutable")

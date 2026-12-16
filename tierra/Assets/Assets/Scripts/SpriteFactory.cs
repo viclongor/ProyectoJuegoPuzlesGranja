@@ -32,7 +32,7 @@ public static class SpriteFactory
     // Mundo extra: jardín crepuscular, con cristales en lugar de nieve
     public static Sprite CespedExtra, HierbaExtra, CultivoExtra, HieloExtra, BrilloExtra, CristalExtra, FlorExtra;
     public static Sprite[] RocaExtra, AdornosExtra;
-    public static Texture2D IcoSalir;
+    public static Texture2D IcoSalir, IcoAjustes;
 
     static bool hecho;
 
@@ -84,6 +84,7 @@ public static class SpriteFactory
         IcoNiveles = CrearIcoNiveles();
         IcoCandado = CrearIcoCandado();
         IcoSalir = CrearIcoSalir();
+        IcoAjustes = CrearIcoAjustes();
         IcoCheck = CrearIcoCheck();
         IcoFlecha = CrearIcoFlecha();
         IcoTierraMojada = CrearIcoTierraMojada();
@@ -598,6 +599,22 @@ public static class SpriteFactory
         System.Func<float, float, float> agujero = (x, y) => Mathf.Min(Lienzo.Circulo(x, y, 32, 24, 3.2f), Lienzo.Caja(x, y, 32, 19, 1.8f, 4.2f, 1.2f));
         L.Forma((x, y) => Mathf.Max(cuerpo(x, y), -agujero(x, y)), Color.white);
         L.Forma((x, y) => Lienzo.Arco(x, y, 32, 37, 14, 7f, 0f, 180f), Color.white);
+        return L.Textura();
+    }
+
+    static Texture2D CrearIcoAjustes()
+    {
+        var L = new Lienzo(64, 64, 1);
+        L.Forma((x, y) =>
+        {
+            float d = Mathf.Abs(Lienzo.Circulo(x, y, 32, 32, 0) - 17f) - 6f;
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI / 4f, cx = Mathf.Cos(a), sy = Mathf.Sin(a);
+                d = Mathf.Min(d, Lienzo.Segmento(x, y, 32 + cx * 20f, 32 + sy * 20f, 32 + cx * 26f, 32 + sy * 26f, 4.5f));
+            }
+            return Mathf.Max(d, -Lienzo.Circulo(x, y, 32, 32, 9f));
+        }, Color.white);
         return L.Textura();
     }
 

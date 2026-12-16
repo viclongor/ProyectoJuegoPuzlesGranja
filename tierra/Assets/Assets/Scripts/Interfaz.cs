@@ -27,7 +27,6 @@ public partial class Interfaz : MonoBehaviour
     static readonly Color Crema = new Color(0.98f, 0.94f, 0.84f);
     static readonly Color Amarillo = new Color(1f, 0.8f, 0.3f);
     static readonly Color MarronTexto = new Color(0.27f, 0.18f, 0.1f);
-    static readonly string[] AbreviaturasMundos = { "Pri", "Ver", "Oto", "Inv", "Ext" };
 
     public bool Modal
     {
@@ -76,8 +75,7 @@ public partial class Interfaz : MonoBehaviour
         selector = false;
         selectorDesdeMenu = false;
         progresoMostrado = 0f;
-        var d = Levels.Todos[gm.NivelActual];
-        Mostrar("Nivel " + (gm.NivelActual + 1) + ": " + d.nombre);
+        Mostrar(Textos.T("msg.level", gm.NivelActual + 1, Textos.Nivel(gm.NivelActual)));
         if (!reinicio && pantalla == Pantalla.Ninguna)
         {
             if (gm.NivelActual == Levels.PrimerNivel(gm.MundoActual)) AbrirTutorial(gm.MundoActual);
@@ -199,6 +197,7 @@ public partial class Interfaz : MonoBehaviour
         bool pulsado = GUI.Button(r, GUIContent.none, sBoton);
         GUI.enabled = prev;
         GUI.color = old;
+        if (pulsado && activo) AudioJuego.Reproducir(Sonido.Boton);
 
         float pad = Mathf.Min(r.width, r.height) * 0.14f;
         if (icono != null)
@@ -272,6 +271,10 @@ public partial class Interfaz : MonoBehaviour
     void Teclado(Event e)
     {
         if (e.type != EventType.KeyDown) return;
+        if (pantalla == Pantalla.Ajustes && e.keyCode == KeyCode.Escape) { CerrarAjustes(); e.Use(); return; }
+        if (e.keyCode == KeyCode.Escape && (pantalla == Pantalla.Principal || pantalla == Pantalla.Online ||
+            (pantalla == Pantalla.Ninguna && !selector && !tutorial && !victoria && !transicion)))
+        { AbrirAjustes(); e.Use(); return; }
         // La tecla a la izquierda del 1 funciona también desde el menú y el selector.
         // El carácter cubre distribuciones que no informan de KeyCode.BackQuote.
         if (e.keyCode == KeyCode.BackQuote || e.character == 'º' || e.character == 'ª')
@@ -311,11 +314,11 @@ public partial class Interfaz : MonoBehaviour
         var datos = Levels.Todos[gm.NivelActual];
         float px = panel.x + u * 0.3f;
         float anchoTexto = panel.width - u * 4.3f;
-        Texto(new Rect(px, panel.y + u * 0.1f, anchoTexto, u * 0.5f), datos.nombre, u * 0.4f,
+        Texto(new Rect(px, panel.y + u * 0.1f, anchoTexto, u * 0.5f), Textos.Nivel(gm.NivelActual), u * 0.4f,
             Tema.TituloNivel, TextAnchor.MiddleLeft);
         int faltan = gm.TotalFertil - gm.Mojadas;
-        string sub = "Mundo " + (datos.mundo + 1) + " · Nivel " + Levels.NumeroEnMundo(gm.NivelActual) + "/" +
-                     Levels.NivelesEnMundo(datos.mundo) + " · " + (faltan > 0 ? "faltan " + faltan : "¡todo mojado!");
+        string sub = Textos.T("hud.worldLevel", datos.mundo + 1, Levels.NumeroEnMundo(gm.NivelActual), Levels.NivelesEnMundo(datos.mundo),
+                     faltan > 0 ? Textos.T("common.remaining", faltan) : Textos.T("common.wet"));
         Texto(new Rect(px, panel.y + u * 0.58f, anchoTexto, u * 0.38f), sub, u * 0.27f,
             new Color(0.85f, 0.95f, 0.8f), TextAnchor.MiddleLeft, false);
 
@@ -357,35 +360,34 @@ public partial class Interfaz : MonoBehaviour
         Rect panel = new Rect(sa.x + m, sa.yMax - altoInf + m * 0.4f, sa.width - 2f * m, altoInf - m * 1.4f);
         CajaConSombra(panel, Tema.Panel);
 
-        int botones = 5;
-        float h = panel.height - u * 0.28f;
-        float wb = h * 1.4f, gap = u * 0.14f;
-        if (EnSupervivencia) botones = 4;
+        int botones = EnSupervivencia ? 5 : 6;
+        float h = panel.height - u * 0.28f, gap = u * 0.1f;
+        float wb = Mathf.Min(h * 1.4f, (panel.width - u * 0.2f - (botones - 1) * gap) / botones);
         float total = botones * wb + (botones - 1) * gap;
-        float esc = Mathf.Min(1f, (panel.width - u * 0.2f) / total);
-        h *= esc; wb *= esc; gap *= esc; total *= esc;
         float x = panel.center.x - total / 2f;
         float y = panel.center.y - h / 2f;
 
-        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoDeshacer, "Deshacer", MarronTexto,
+        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoDeshacer, Textos.T("common.undo"), MarronTexto,
                 gm.PuedeDeshacer && !gm.Ganado && !gm.Bloqueado))
             gm.Deshacer();
         x += wb + gap;
-        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoReiniciar, EnSupervivencia ? "Reintentar" : "Reiniciar", MarronTexto,
+        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoReiniciar, Textos.T(EnSupervivencia ? "common.retryShort" : "common.restart"), MarronTexto,
                 !EnSupervivencia || (!gm.Ganado && !gm.Bloqueado)))
             gm.Reiniciar();
         x += wb + gap;
         if (!EnSupervivencia)
         {
-            if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoNiveles, "Niveles", MarronTexto)) AbrirSelector();
+            if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoNiveles, Textos.T("menu.levels"), MarronTexto)) AbrirSelector();
             x += wb + gap;
         }
         bool destacar = !EnSupervivencia && gm.NivelActual == 0 && !gm.HayAguaColocada;
         Rect rAyuda = new Rect(x, y, wb, h);
         if (destacar) rAyuda = Escalar(rAyuda, 1f + 0.04f * Mathf.Sin(Time.time * 5f));
-        if (Boton(rAyuda, destacar ? Amarillo : Crema, SpriteFactory.IcoAyuda, "Tutorial", MarronTexto)) AbrirTutorial(gm.MundoActual);
+        if (Boton(rAyuda, destacar ? Amarillo : Crema, SpriteFactory.IcoAyuda, Textos.T("common.tutorial"), MarronTexto)) AbrirTutorial(gm.MundoActual);
         x += wb + gap;
-        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoCasa, EnSupervivencia ? "Salir" : "Menú", MarronTexto))
+        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoAjustes, Textos.T("common.settingsShort"), MarronTexto)) AbrirAjustes();
+        x += wb + gap;
+        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoCasa, Textos.T(EnSupervivencia ? "common.exit" : "common.menu"), MarronTexto))
         {
             if (EnSupervivencia) SalirDeSupervivencia();
             else AbrirMenu();
@@ -400,28 +402,28 @@ public partial class Interfaz : MonoBehaviour
         if (gm.Ganado || tutorial) return null;
         if (gm.CubosCongelados)
             return gm.CubosRestantes > 0 ? (gm.MundoActual == Levels.Extra
-                    ? "Extra: tierra árida (2 cubos), muros y hielo permanente; planifica antes de colocar"
-                    : "Invierno: los cubos se congelan y no se pueden recoger ni deshacer")
-                : (EnSupervivencia ? "El hielo no se mueve: pulsa Reintentar para probar otra posición"
-                    : "El hielo no se mueve: reinicia el nivel si necesitas probar otra posición");
+                    ? Textos.T("hint.extra")
+                    : Textos.T("hint.winter"))
+                : (EnSupervivencia ? Textos.T("hint.iceRetry")
+                    : Textos.T("hint.iceRestart"));
         if (EnSupervivencia) return null;
         int faltan = gm.TotalFertil - gm.Mojadas;
         if (gm.NivelActual == 0)
         {
-            if (!gm.HayAguaColocada) return "Toca la tierra para echar un cubo de agua";
-            if (gm.CubosRestantes > 0) return "Cada cubo moja 2 casillas alrededor. Faltan " + faltan + " por mojar";
-            return "Sin cubos: toca un cubo puesto para recogerlo y ponerlo en otro sitio";
+            if (!gm.HayAguaColocada) return Textos.T("hint.first");
+            if (gm.CubosRestantes > 0) return Textos.T("hint.range", faltan);
+            return Textos.T("hint.noCubes");
         }
         if (gm.NivelActual == 1)
             return Application.isMobilePlatform
-                ? "Toca un cubo puesto (o mantén pulsado) para recogerlo"
-                : "Toca un cubo puesto, o clic derecho, para recogerlo";
+                ? Textos.T("hint.removeMobile")
+                : Textos.T("hint.removeDesktop");
         if (gm.NivelActual == Levels.PrimerNivel(Levels.Verano))
-            return "Tierra agrietada: necesita 2 cubos distintos que lleguen hasta ella";
+            return Textos.T("hint.summer");
         if (gm.NivelActual == Levels.PrimerNivel(Levels.Verano) + 1)
-            return "Un cubo sobre tierra árida cuenta como uno: necesita otro distinto";
+            return Textos.T("hint.summerSecond");
         if (gm.NivelActual == Levels.PrimerNivel(Levels.Otono))
-            return "Las piedras muro cortan el agua: la tierra de detrás no se moja";
+            return Textos.T("hint.autumn");
         return null;
     }
 
@@ -478,7 +480,7 @@ public partial class Interfaz : MonoBehaviour
         CajaConSombra(r, Crema);
         Rect cabecera = new Rect(r.x, r.y, r.width, u * 1.3f);
         Caja(cabecera, Tema.Cabecera);
-        string titulo = finJuego ? "¡Juego completado!" : (finMundo ? "¡Mundo " + (mundo + 1) + " completado!" : "¡Cosecha completa!");
+        string titulo = finJuego ? Textos.T("win.game") : (finMundo ? Textos.T("win.world", mundo + 1) : Textos.T("win.title"));
         Texto(cabecera, titulo, u * 0.55f, Color.white);
 
         for (int i = 0; i < 3; i++)
@@ -490,19 +492,18 @@ public partial class Interfaz : MonoBehaviour
         }
 
         string linea1, linea2;
-        if (finJuego) { linea1 = "¡Has superado todos los mundos!"; linea2 = "Eres un gran agricultor"; }
+        if (finJuego) { linea1 = Textos.T("win.all"); linea2 = Textos.T("win.farmer"); }
         else if (finMundo)
         {
-            var siguiente = Levels.Mundos[mundo + 1];
-            linea1 = "Te espera el Mundo " + (mundo + 2) + ": " + siguiente.nombre;
-            linea2 = siguiente.descripcion;
+            linea1 = Textos.T("win.waiting", mundo + 2, Textos.Mundo(mundo + 1));
+            linea2 = Textos.DescripcionMundo(mundo + 1);
         }
         else
         {
-            linea1 = "Nivel " + Levels.NumeroEnMundo(n) + " superado";
-            linea2 = gm.MundoActual == Levels.Extra ? "¡Todas las mecánicas superadas en un solo campo!"
-                : (gm.MundoActual == Levels.Verano ? "¡Toda la tierra, incluso la árida, está mojada!"
-                : (gm.MundoActual == Levels.Invierno ? "¡Toda la tierra mojada, incluso con el hielo!" : "Toda la tierra fértil está mojada"));
+            linea1 = Textos.T("win.level", Levels.NumeroEnMundo(n));
+            linea2 = gm.MundoActual == Levels.Extra ? Textos.T("win.extra")
+                : (gm.MundoActual == Levels.Verano ? Textos.T("win.summer")
+                : (gm.MundoActual == Levels.Invierno ? Textos.T("win.winter") : Textos.T("win.normal")));
         }
         Texto(new Rect(r.x + u * 0.3f, r.y + u * 2.6f, r.width - u * 0.6f, u * 0.6f), linea1,
             u * 0.36f, MarronTexto, TextAnchor.MiddleCenter, true, false);
@@ -511,9 +512,9 @@ public partial class Interfaz : MonoBehaviour
 
         float gap = u * 0.3f;
         float bw = (r.width - gap * 3f) / 2f, bh = u * 1.2f;
-        if (Boton(new Rect(r.x + gap, r.yMax - bh - gap, bw, bh), Crema, SpriteFactory.IcoReiniciar, "Repetir", MarronTexto))
+        if (Boton(new Rect(r.x + gap, r.yMax - bh - gap, bw, bh), Crema, SpriteFactory.IcoReiniciar, Textos.T("common.repeat"), MarronTexto))
             gm.Reiniciar();
-        string etiqueta = finJuego ? "Volver al 1" : (finMundo ? "Mundo " + (mundo + 2) : "Siguiente");
+        string etiqueta = finJuego ? Textos.T("common.backFirst") : (finMundo ? Textos.T("common.world", mundo + 2) : Textos.T("common.next"));
         if (Boton(new Rect(r.x + gap * 2f + bw, r.yMax - bh - gap, bw, bh), Amarillo, SpriteFactory.IcoFlecha, etiqueta, MarronTexto))
             gm.SiguienteNivel();
 
@@ -564,7 +565,7 @@ public partial class Interfaz : MonoBehaviour
         CajaConSombra(r, Crema);
         Rect cabecera = new Rect(r.x, r.y, r.width, u * 1.1f);
         Caja(cabecera, Tema.Cabecera);
-        Texto(cabecera, "Niveles", u * 0.5f, Color.white);
+        Texto(cabecera, Textos.T("menu.levels"), u * 0.5f, Color.white);
 
         mundoSelector = Mathf.Clamp(mundoSelector, 0, numMundos - 1);
         float tabGap = u * 0.1f, tabY = r.y + u * 1.23f;
@@ -576,7 +577,7 @@ public partial class Interfaz : MonoBehaviour
             bool compacto = tabW < u * 2f;
             Color color = m == mundoSelector ? Amarillo : (libre ? Tema.ColorCompletado(m) : new Color(0.78f, 0.75f, 0.68f));
             if (Boton(tab, color, null, null, MarronTexto)) mundoSelector = m;
-            string etiqueta = compacto ? AbreviaturasMundos[m] : (m + 1) + ". " + Levels.Mundos[m].nombre;
+            string etiqueta = compacto ? Textos.Abreviatura(m) : (m + 1) + ". " + Textos.Mundo(m);
             Rect texto = tab;
             if (!libre)
             {
@@ -589,15 +590,14 @@ public partial class Interfaz : MonoBehaviour
                 libre ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft, true, false);
         }
 
-        var datosMundo = Levels.Mundos[mundoSelector];
         int primero = Levels.PrimerNivel(mundoSelector);
         bool mundoLibre = gm.NivelDesbloqueado(primero);
         float y = tabY + tabH + u * 0.13f;
         Texto(new Rect(r.x + gap, y, w - 2f * gap, u * 0.45f),
-            "Mundo " + (mundoSelector + 1) + " · " + datosMundo.nombre + (mundoLibre ? "" : "  (bloqueado)"),
+            Textos.T("common.world", mundoSelector + 1) + " · " + Textos.Mundo(mundoSelector) + (mundoLibre ? "" : Textos.T("selector.locked")),
             u * 0.34f, Tema.ColorMundo(mundoSelector), TextAnchor.MiddleLeft, true, false);
         y += u * 0.45f;
-        Texto(new Rect(r.x + gap, y, w - 2f * gap, u * 0.48f), datosMundo.descripcion,
+        Texto(new Rect(r.x + gap, y, w - 2f * gap, u * 0.48f), Textos.DescripcionMundo(mundoSelector),
             u * 0.24f, MarronTexto, TextAnchor.MiddleLeft, false, false);
         y += u * 0.55f;
 
@@ -626,7 +626,7 @@ public partial class Interfaz : MonoBehaviour
 
         Rect rCerrar = new Rect(r.center.x - u * 1.6f, r.yMax - u * 0.22f - hCerrar, u * 3.2f, hCerrar);
         if (Boton(rCerrar, Crema, null, null, MarronTexto)) CerrarSelector();
-        Texto(rCerrar, "Cerrar", Mathf.Max(u * 0.32f, 13f), MarronTexto, TextAnchor.MiddleCenter, true, false);
+        Texto(rCerrar, Textos.T("common.close"), Mathf.Max(u * 0.32f, 13f), MarronTexto, TextAnchor.MiddleCenter, true, false);
 
         GUI.matrix = prev;
     }
@@ -645,6 +645,7 @@ public partial class Interfaz : MonoBehaviour
     {
         transicion = true;
         transicionCubierta = false;
+        AudioJuego.Musica(AudioJuego.ParaMundo(mundo));
         tTransicion = Time.time;
         mundoTransicion = mundo;
         alCubrir = cargar;
@@ -690,10 +691,10 @@ public partial class Interfaz : MonoBehaviour
         {
             float k = Ease.OutBack((t - TCubrir * 0.8f) / 0.5f);
             Rect rt = Escalar(new Rect(sa.center.x - u * 4.5f, sa.center.y - u * 1.6f, u * 9f, u * 1.2f), Mathf.Max(0.01f, k));
-            Texto(rt, "Mundo " + (mundoTransicion + 1), u * 0.9f, new Color(1f, 0.95f, 0.8f, a));
-            Texto(new Rect(sa.center.x - u * 4.5f, sa.center.y - u * 0.3f, u * 9f, u * 0.9f), datos.nombre,
+            Texto(rt, Textos.T("common.world", mundoTransicion + 1), u * 0.9f, new Color(1f, 0.95f, 0.8f, a));
+            Texto(new Rect(sa.center.x - u * 4.5f, sa.center.y - u * 0.3f, u * 9f, u * 0.9f), Textos.Mundo(mundoTransicion),
                 u * 0.65f, new Color(1f, 0.85f, 0.5f, a));
-            Texto(new Rect(sa.center.x - u * 4.5f, sa.center.y + u * 0.6f, u * 9f, u * 0.8f), datos.descripcion,
+            Texto(new Rect(sa.center.x - u * 4.5f, sa.center.y + u * 0.6f, u * 9f, u * 0.8f), Textos.DescripcionMundo(mundoTransicion),
                 u * 0.32f, new Color(1f, 1f, 1f, a * 0.9f), TextAnchor.MiddleCenter, false);
         }
     }
