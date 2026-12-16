@@ -238,11 +238,10 @@ sealed class PruebaVerano : MonoBehaviour
             Comprobar(gm.DesbloqueoActivo && PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 0 && PlayerPrefs.GetInt(GameManager.ClaveDesbloqueo, 0) == 1, "el atajo guarda el modo sin tocar el progreso real");
             migrar.Invoke(null, null);
             Comprobar(gm.DesbloqueoActivo && PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 0, "la migración no revierte el modo ni cambia el progreso");
-            alternar.Invoke(ui, null); // el mismo método que el botón del menú y del selector
-            Comprobar(!gm.DesbloqueoActivo && !gm.NivelDesbloqueado(1) && !gm.NivelDesbloqueado(89), "el botón vuelve a bloquear los niveles");
-
             desdeMenu.Invoke(ui, null);
             Comprobar((bool)selector.GetValue(ui) && (int)mundoSelector.GetValue(ui) == gm.MundoActual, "el botón Niveles abre el selector desde el menú");
+            alternar.Invoke(ui, null); // el mismo método que el botón del selector y el atajo
+            Comprobar(!gm.DesbloqueoActivo && !gm.NivelDesbloqueado(1) && !gm.NivelDesbloqueado(89), "el botón del selector vuelve a bloquear los niveles");
             tecla(KeyCode.None, 'º');
             Comprobar(gm.NivelDesbloqueado(89), "el carácter º funciona en el selector aunque KeyCode sea None");
             GUIUtility.keyboardControl = 7;

@@ -361,11 +361,15 @@ def interfaz_estatica():
     tema = (scripts / "Tema.cs").read_text()
     fondo = (scripts / "Fondo.cs").read_text()
     tutorial = (scripts / "Interfaz.Tutorial.cs").read_text()
-    for etiqueta in ('"Jugar"', '"Supervivencia online"', '"Niveles"', '"Bloquear niveles"', '"Desbloquear niveles"', '"Cerrar juego"'):
+    for etiqueta in ('"Jugar"', '"Supervivencia online"', '"Niveles"', '"Cerrar juego"'):
         comprobar(etiqueta in menu, f"El menú principal debe mostrar {etiqueta}")
+    for etiqueta in ('"Bloquear niveles"', '"Desbloquear niveles"'):
+        comprobar(etiqueta not in menu, f"El menú principal no debe mostrar {etiqueta}")
+        comprobar(etiqueta in interfaz, f"El selector debe conservar {etiqueta}")
     comprobar('CerrarJuego();' in menu or ')) CerrarJuego();' in menu, "El botón de salida debe llamar al cierre real")
     comprobar('Application.Quit();' in menu and 'PlayerPrefs.Save();' in menu and 'sup.Salir();' in menu, "El cierre guarda y desconecta antes de salir")
-    comprobar('AlternarDesbloqueo();' in menu and 'AlternarDesbloqueo();' in interfaz, "El botón y el atajo comparten la alternancia")
+    comprobar('bool activo = gm.AlternarDesbloqueo();' in menu and interfaz.count('AlternarDesbloqueo();') >= 2, "El selector y el atajo comparten la alternancia")
+    comprobar('KeyCode.BackQuote' in interfaz and "e.character == 'º'" in interfaz, "El atajo sigue disponible desde el menú")
     comprobar('ClaveDesbloqueo' in gm and 'PlayerPrefs.SetInt(ClaveDesbloqueo, activo ? 1 : 0)' in gm and 'if (DesbloqueoActivo) return true;' in gm, "El desbloqueo es un estado separado del progreso")
     comprobar('PlayerPrefs.SetInt(ClaveMax, Levels.Todos.Length - 1)' not in gm, "El modo no debe sobrescribir el progreso real")
     for campo, sprite in (('Cesped', 'CespedExtra'), ('Hierba', 'HierbaExtra'), ('Adornos', 'AdornosExtra'), ('Rocas', 'RocaExtra'), ('CultivoFinal', 'CultivoExtra'), ('AguaCongelada', 'HieloExtra')):

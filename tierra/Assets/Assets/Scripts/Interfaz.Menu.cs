@@ -156,7 +156,7 @@ public partial class Interfaz
         Velo(0.6f);
         bool horizontal = sa.width >= sa.height * 1.15f && sa.width >= u * 12.5f;
         float w = Mathf.Min(sa.width - u * 0.4f, u * (horizontal ? 13.2f : 8.4f));
-        float h = u * (horizontal ? 8.1f : 10.8f);
+        float h = u * (horizontal ? 7.2f : 9.6f);
         Rect r = new Rect(sa.center.x - w / 2f, sa.center.y - h / 2f, w, h);
         float ajuste = Mathf.Min(1f, (sa.width - u * 0.3f) / w, (sa.height - u * 0.3f) / h);
         float s = Mathf.Max(0.01f, Ease.OutBack((Time.time - tPantalla) * 3f) * ajuste);
@@ -176,7 +176,7 @@ public partial class Interfaz
         float hJugar = Mathf.Max(u * 1.08f, 48f), hLan = Mathf.Max(u * 1f, 48f);
         float hCompacto = Mathf.Max(u * 0.82f, 44f), hSalir = Mathf.Max(u * 0.68f, 44f);
         float gap = u * 0.15f, altoKicker = u * 0.3f;
-        float contenido = altoKicker + u * 0.2f + hJugar + hLan + 2f * hCompacto + hSalir + gap * 4f;
+        float contenido = altoKicker + u * 0.2f + hJugar + hLan + hCompacto + hSalir + gap * 3f;
         float x = acciones.x + u * 0.28f, ancho = acciones.width - u * 0.56f;
         float y = acciones.y + Mathf.Max(u * 0.15f, (acciones.height - contenido) / 2f);
         Texto(new Rect(x, y, ancho, altoKicker), "ELIGE CÓMO JUGAR", u * 0.25f, MenuVerde, TextAnchor.MiddleLeft, true, false);
@@ -189,12 +189,6 @@ public partial class Interfaz
         if (BotonMenu(new Rect(x, y, ancho, hLan), MenuSuave, SpriteFactory.IcoCorazon, "Supervivencia online", "LAN · hasta " + Supervivencia.MaxJugadores + " jugadores · sin Internet", MarronTexto, u * 0.34f)) AbrirOnline();
         y += hLan + gap;
         if (BotonMenu(new Rect(x, y, ancho, hCompacto), new Color(0.89f, 0.92f, 0.78f), SpriteFactory.IcoNiveles, "Niveles", "Elige un mundo y un nivel", MarronTexto, u * 0.31f)) AbrirNivelesDesdeMenu();
-        y += hCompacto + gap;
-        bool activo = gm.DesbloqueoActivo;
-        string ayuda = activo ? "Pulsa otra vez para bloquear" : "Prueba cualquier nivel";
-        if (!Application.isMobilePlatform) ayuda = activo ? "º · pulsa otra vez para bloquear" : "º · prueba cualquier nivel";
-        if (BotonMenu(new Rect(x, y, ancho, hCompacto), activo ? new Color(0.86f, 0.76f, 0.93f) : new Color(0.92f, 0.88f, 0.72f),
-                activo ? SpriteFactory.IcoCandadoAbierto : SpriteFactory.IcoCandado, activo ? "Bloquear niveles" : "Desbloquear niveles", ayuda, MarronTexto, u * 0.31f)) AlternarDesbloqueo();
         y += hCompacto + gap;
         if (BotonMenu(new Rect(x, y, ancho, hSalir), new Color(0.93f, 0.74f, 0.65f), SpriteFactory.IcoSalir, "Cerrar juego", null, new Color(0.4f, 0.18f, 0.13f), u * 0.3f)) CerrarJuego();
 
