@@ -520,6 +520,28 @@ public partial class Interfaz : MonoBehaviour
         GUI.matrix = prev;
     }
 
+    static Rect ZonaCandadoMundo(Rect tab, float unidad, float escala)
+    {
+        float lado = Mathf.Min(Mathf.Max(unidad * 0.44f, 24f / Mathf.Max(0.01f, escala)),
+            Mathf.Min(tab.height - unidad * 0.1f, tab.width - unidad * 0.62f));
+        return new Rect(tab.x + unidad * 0.06f, tab.center.y - lado / 2f, lado, lado);
+    }
+
+    static Rect ZonaCandadoNivel(Rect celda, float escala)
+    {
+        float minimo = Mathf.Min(celda.width, celda.height);
+        float lado = Mathf.Min(minimo * 0.72f, Mathf.Max(minimo * 0.62f, 24f / Mathf.Max(0.01f, escala)));
+        return new Rect(celda.center.x - lado / 2f, celda.center.y - lado / 2f, lado, lado);
+    }
+
+    void DibujarCandado(Rect r)
+    {
+        float sombra = Mathf.Max(2f, r.height * 0.08f);
+        Caja(new Rect(r.x, r.y + sombra, r.width, r.height), new Color(0f, 0f, 0f, 0.28f), sPildora);
+        Caja(r, new Color(0.24f, 0.17f, 0.12f, 0.96f), sPildora);
+        Icono(r, SpriteFactory.IcoCandado, new Color(1f, 0.93f, 0.72f));
+    }
+
     void PanelNiveles()
     {
         float t = Time.time - tSelector;
@@ -528,10 +550,11 @@ public partial class Interfaz : MonoBehaviour
         int numMundos = Levels.Mundos.Length;
         int cols = sa.width > sa.height && sa.width >= u * 12f ? 10 : 5;
         float celda = u * 1.25f, gap = u * 0.18f;
+        float tabH = Mathf.Max(u * 0.8f, 36f), hCerrar = Mathf.Max(u * 0.72f, 44f);
         float w = cols * celda + (cols + 1) * gap;
         int filasMax = 0;
         for (int m = 0; m < numMundos; m++) filasMax = Mathf.Max(filasMax, (Levels.NivelesEnMundo(m) + cols - 1) / cols);
-        float h = u * 4.0f + filasMax * (celda + gap);
+        float h = u * 3.35f + tabH + Mathf.Max(0f, hCerrar - u * 0.72f) + filasMax * (celda + gap);
         Rect r = new Rect(sa.center.x - w / 2f, sa.center.y - h / 2f, w, h);
         float ajuste = Mathf.Min(1f, (sa.width - u * 0.4f) / w, (sa.height - u * 0.4f) / h);
         float s = Mathf.Max(0.01f, Ease.OutBack(t * 3f) * ajuste);
@@ -544,18 +567,26 @@ public partial class Interfaz : MonoBehaviour
         Texto(cabecera, "Niveles", u * 0.5f, Color.white);
 
         mundoSelector = Mathf.Clamp(mundoSelector, 0, numMundos - 1);
-        float tabGap = u * 0.1f, tabY = r.y + u * 1.23f, tabH = u * 0.65f;
+        float tabGap = u * 0.1f, tabY = r.y + u * 1.23f;
         float tabW = (w - 2f * gap - (numMundos - 1) * tabGap) / numMundos;
         for (int m = 0; m < numMundos; m++)
         {
             Rect tab = new Rect(r.x + gap + m * (tabW + tabGap), tabY, tabW, tabH);
             bool libre = gm.NivelDesbloqueado(Levels.PrimerNivel(m));
-            Color color = m == mundoSelector ? Amarillo : (libre ? Tema.ColorCompletado(m) : new Color(0.83f, 0.8f, 0.73f));
+            bool compacto = tabW < u * 2f;
+            Color color = m == mundoSelector ? Amarillo : (libre ? Tema.ColorCompletado(m) : new Color(0.78f, 0.75f, 0.68f));
             if (Boton(tab, color, null, null, MarronTexto)) mundoSelector = m;
-            string etiqueta = (m + 1) + ". " + (tabW >= u * 2f ? Levels.Mundos[m].nombre : AbreviaturasMundos[m]);
-            Texto(tab, etiqueta, u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+            string etiqueta = compacto ? AbreviaturasMundos[m] : (m + 1) + ". " + Levels.Mundos[m].nombre;
+            Rect texto = tab;
             if (!libre)
-                Icono(new Rect(tab.x + u * 0.04f, tab.y + u * 0.04f, u * 0.14f, u * 0.14f), SpriteFactory.IcoCandado, MarronTexto);
+            {
+                Rect candado = ZonaCandadoMundo(tab, u, ajuste);
+                DibujarCandado(candado);
+                float x = candado.xMax + u * 0.04f;
+                texto = new Rect(x, tab.y, tab.xMax - x - u * 0.03f, tab.height);
+            }
+            Texto(texto, etiqueta, compacto ? Mathf.Max(u * 0.23f, 10f) : Mathf.Max(u * 0.28f, 12f), MarronTexto,
+                libre ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft, true, false);
         }
 
         var datosMundo = Levels.Mundos[mundoSelector];
@@ -580,26 +611,22 @@ public partial class Interfaz : MonoBehaviour
             bool hecho = gm.NivelCompletado(i);
             bool actual = i == gm.NivelActual;
             Color fondo = actual ? Amarillo : (hecho ? Tema.ColorCompletado(mundoSelector) : Crema);
-            if (Boton(rc, fondo, libre ? null : SpriteFactory.IcoCandado, null, MarronTexto, libre))
+            if (Boton(rc, fondo, null, null, MarronTexto, libre))
             {
                 gm.CargarNivel(i);
                 selector = false;
                 selectorDesdeMenu = false;
             }
             if (libre) Texto(rc, (k + 1).ToString(), u * 0.5f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+            else DibujarCandado(ZonaCandadoNivel(rc, ajuste));
             if (hecho)
                 Icono(new Rect(rc.xMax - celda * 0.4f, rc.y + celda * 0.05f, celda * 0.34f, celda * 0.34f),
                     SpriteFactory.IcoCheck, new Color(0.2f, 0.5f, 0.15f));
         }
 
-        float cerrarW = u * 1.8f, botonGap = u * 0.2f;
-        Rect rCerrar = new Rect(r.xMax - gap - cerrarW, r.yMax - u * 0.94f, cerrarW, u * 0.72f);
-        Rect rDesbloqueo = new Rect(r.x + gap, rCerrar.y, rCerrar.x - r.x - gap - botonGap, rCerrar.height);
-        bool activo = gm.DesbloqueoActivo;
-        if (Boton(rDesbloqueo, activo ? new Color(0.86f, 0.76f, 0.93f) : Amarillo, null, null, MarronTexto)) AlternarDesbloqueo();
-        Texto(rDesbloqueo, activo ? "Bloquear niveles" : "Desbloquear niveles", u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+        Rect rCerrar = new Rect(r.center.x - u * 1.6f, r.yMax - u * 0.22f - hCerrar, u * 3.2f, hCerrar);
         if (Boton(rCerrar, Crema, null, null, MarronTexto)) CerrarSelector();
-        Texto(rCerrar, "Cerrar", u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+        Texto(rCerrar, "Cerrar", Mathf.Max(u * 0.32f, 13f), MarronTexto, TextAnchor.MiddleCenter, true, false);
 
         GUI.matrix = prev;
     }

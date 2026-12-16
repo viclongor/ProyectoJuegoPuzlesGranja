@@ -37,6 +37,7 @@ sealed class PruebaVerano : MonoBehaviour
             Reglas();
             OrdenYMigracion();
             AtajoDesbloqueo();
+            CandadosSelector();
             CampanaPrimavera();
             VeranoIntegracion();
             CampanaVerano();
@@ -208,9 +209,8 @@ sealed class PruebaVerano : MonoBehaviour
         var abrirSelector = typeof(Interfaz).GetMethod("AbrirSelector", privado);
         var desdeMenu = typeof(Interfaz).GetMethod("AbrirNivelesDesdeMenu", privado);
         var cerrarSelector = typeof(Interfaz).GetMethod("CerrarSelector", privado);
-        var alternar = typeof(Interfaz).GetMethod("AlternarDesbloqueo", privado);
         var migrar = typeof(GameManager).GetMethod("MigrarProgreso", BindingFlags.Static | BindingFlags.NonPublic);
-        Comprobar(ui != null && teclado != null && selector != null && mundoSelector != null && abrirSelector != null && desdeMenu != null && cerrarSelector != null && alternar != null && migrar != null, "selector, botón y atajo disponibles");
+        Comprobar(ui != null && teclado != null && selector != null && mundoSelector != null && abrirSelector != null && desdeMenu != null && cerrarSelector != null && migrar != null, "selector y atajo disponibles");
         Comprobar(typeof(Interfaz).GetMethod("CerrarJuego") != null, "el menú tiene una salida real del juego");
         int max = PlayerPrefs.GetInt(GameManager.ClaveMax, 0), nivel = PlayerPrefs.GetInt(GameManager.ClaveNivel, 0);
         bool teniaMax = PlayerPrefs.HasKey(GameManager.ClaveMax), teniaNivel = PlayerPrefs.HasKey(GameManager.ClaveNivel);
@@ -240,8 +240,8 @@ sealed class PruebaVerano : MonoBehaviour
             Comprobar(gm.DesbloqueoActivo && PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 0, "la migración no revierte el modo ni cambia el progreso");
             desdeMenu.Invoke(ui, null);
             Comprobar((bool)selector.GetValue(ui) && (int)mundoSelector.GetValue(ui) == gm.MundoActual, "el botón Niveles abre el selector desde el menú");
-            alternar.Invoke(ui, null); // el mismo método que el botón del selector y el atajo
-            Comprobar(!gm.DesbloqueoActivo && !gm.NivelDesbloqueado(1) && !gm.NivelDesbloqueado(89), "el botón del selector vuelve a bloquear los niveles");
+            tecla(KeyCode.BackQuote, 'º');
+            Comprobar(!gm.DesbloqueoActivo && !gm.NivelDesbloqueado(1) && !gm.NivelDesbloqueado(89), "el atajo vuelve a bloquear desde el selector");
             tecla(KeyCode.None, 'º');
             Comprobar(gm.NivelDesbloqueado(89), "el carácter º funciona en el selector aunque KeyCode sea None");
             GUIUtility.keyboardControl = 7;
@@ -315,6 +315,28 @@ sealed class PruebaVerano : MonoBehaviour
             GUIUtility.keyboardControl = control;
             ui.AbrirMenu();
         }
+    }
+
+    void CandadosSelector()
+    {
+        const BindingFlags estatico = BindingFlags.Static | BindingFlags.NonPublic;
+        var zonaMundo = typeof(Interfaz).GetMethod("ZonaCandadoMundo", estatico);
+        var zonaNivel = typeof(Interfaz).GetMethod("ZonaCandadoNivel", estatico);
+        Comprobar(zonaMundo != null && zonaNivel != null, "el selector calcula zonas visibles para los candados");
+        Rect tab = new Rect(0f, 0f, 47f, 36f);
+        Rect mundo = (Rect)zonaMundo.Invoke(null, new object[] { tab, 36f, 1f });
+        Comprobar(mundo.width >= 24f && mundo.height >= 24f && mundo.xMin >= tab.xMin && mundo.xMax <= tab.xMax && mundo.yMin >= tab.yMin && mundo.yMax <= tab.yMax, "el candado del mundo es grande y cabe en su pestaña");
+        Comprobar(tab.xMax - mundo.xMax - 36f * 0.07f >= 17f, "el candado del mundo no tapa la abreviatura");
+        Rect tabAncha = new Rect(0f, 0f, 98f, 36f);
+        Rect mundoEscalado = (Rect)zonaMundo.Invoke(null, new object[] { tabAncha, 36f, 0.89f });
+        Comprobar(mundoEscalado.width * 0.89f >= 23.9f && tabAncha.xMax - mundoEscalado.xMax > 50f, "el candado conserva el tamaño en pantallas pequeñas sin tapar el nombre");
+        Rect celda = new Rect(0f, 0f, 45f, 45f);
+        Rect nivel = (Rect)zonaNivel.Invoke(null, new object[] { celda, 1f });
+        Comprobar(nivel.width >= 24f && Mathf.Approximately(nivel.center.x, celda.center.x) && Mathf.Approximately(nivel.center.y, celda.center.y), "el candado del nivel es grande y está centrado");
+        Rect nivelEscalado = (Rect)zonaNivel.Invoke(null, new object[] { celda, 0.75f });
+        Comprobar(nivelEscalado.width * 0.75f >= 23.9f && nivelEscalado.width < celda.width, "el candado del nivel conserva el tamaño al reducir el panel");
+        var ico = SpriteFactory.IcoCandado;
+        Comprobar(ico != null && ico.width == 64 && ico.GetPixel(20, 22).a > 0.8f && ico.GetPixel(32, 50).a > 0.8f && ico.GetPixel(32, 24).a < 0.2f, "el candado tiene cuerpo, arco y una cerradura visibles");
     }
 
     void VeranoIntegracion()

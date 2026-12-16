@@ -350,7 +350,7 @@ def estaticas():
             comprobar(resultado == cubos, f"{nombre}: mínimo {resultado}, esperado {cubos}")
     comprobar(alcanza([".#."], (0, 0), (2, 0)), "Las rocas normales no bloquean el agua")
     interfaz_estatica()
-    print("MUNDOS ESTÁTICO OK: 90 niveles; 20 por mundo, 10 extra; soluciones y mínimos, mecánicas combinadas, menú y estética propia de Extra.", flush=True)
+    print("MUNDOS ESTÁTICO OK: 90 niveles; 20 por mundo, 10 extra; soluciones y mínimos, menú, selector y estética propia de Extra.", flush=True)
 
 
 def interfaz_estatica():
@@ -364,12 +364,14 @@ def interfaz_estatica():
     for etiqueta in ('"Jugar"', '"Supervivencia online"', '"Niveles"', '"Cerrar juego"'):
         comprobar(etiqueta in menu, f"El menú principal debe mostrar {etiqueta}")
     for etiqueta in ('"Bloquear niveles"', '"Desbloquear niveles"'):
-        comprobar(etiqueta not in menu, f"El menú principal no debe mostrar {etiqueta}")
-        comprobar(etiqueta in interfaz, f"El selector debe conservar {etiqueta}")
+        comprobar(etiqueta not in menu and etiqueta not in interfaz, f"El menú y el selector no deben mostrar {etiqueta}")
     comprobar('CerrarJuego();' in menu or ')) CerrarJuego();' in menu, "El botón de salida debe llamar al cierre real")
     comprobar('Application.Quit();' in menu and 'PlayerPrefs.Save();' in menu and 'sup.Salir();' in menu, "El cierre guarda y desconecta antes de salir")
-    comprobar('bool activo = gm.AlternarDesbloqueo();' in menu and interfaz.count('AlternarDesbloqueo();') >= 2, "El selector y el atajo comparten la alternancia")
-    comprobar('KeyCode.BackQuote' in interfaz and "e.character == 'º'" in interfaz, "El atajo sigue disponible desde el menú")
+    comprobar('bool activo = gm.AlternarDesbloqueo();' in menu and interfaz.count('AlternarDesbloqueo();') == 1, "Solo el atajo debe activar la alternancia desde la interfaz")
+    comprobar('KeyCode.BackQuote' in interfaz and "e.character == 'º'" in interfaz, "El atajo sigue disponible desde el menú y el selector")
+    comprobar('ZonaCandadoMundo(tab, u, ajuste)' in interfaz and 'ZonaCandadoNivel(rc, ajuste)' in interfaz and 'Mathf.Max(unidad * 0.44f, 24f /' in interfaz, "Los candados de mundos y niveles deben ser grandes y legibles, incluso al escalar el panel")
+    comprobar('void DibujarCandado(Rect r)' in interfaz and 'SpriteFactory.IcoCandado' in interfaz and 'sPildora' in interfaz, "Los candados deben tener un fondo de contraste")
+    comprobar('r.center.x - u * 1.6f' in interfaz and 'Mathf.Max(u * 0.72f, 44f)' in interfaz, "El botón Cerrar queda centrado y tiene tamaño táctil")
     comprobar('ClaveDesbloqueo' in gm and 'PlayerPrefs.SetInt(ClaveDesbloqueo, activo ? 1 : 0)' in gm and 'if (DesbloqueoActivo) return true;' in gm, "El desbloqueo es un estado separado del progreso")
     comprobar('PlayerPrefs.SetInt(ClaveMax, Levels.Todos.Length - 1)' not in gm, "El modo no debe sobrescribir el progreso real")
     for campo, sprite in (('Cesped', 'CespedExtra'), ('Hierba', 'HierbaExtra'), ('Adornos', 'AdornosExtra'), ('Rocas', 'RocaExtra'), ('CultivoFinal', 'CultivoExtra'), ('AguaCongelada', 'HieloExtra')):

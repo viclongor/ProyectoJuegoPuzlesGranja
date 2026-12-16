@@ -32,7 +32,7 @@ public static class SpriteFactory
     // Mundo extra: jardín crepuscular, con cristales en lugar de nieve
     public static Sprite CespedExtra, HierbaExtra, CultivoExtra, HieloExtra, BrilloExtra, CristalExtra, FlorExtra;
     public static Sprite[] RocaExtra, AdornosExtra;
-    public static Texture2D IcoSalir, IcoCandadoAbierto;
+    public static Texture2D IcoSalir;
 
     static bool hecho;
 
@@ -83,7 +83,6 @@ public static class SpriteFactory
         IcoReiniciar = CrearIcoReiniciar();
         IcoNiveles = CrearIcoNiveles();
         IcoCandado = CrearIcoCandado();
-        IcoCandadoAbierto = CrearIcoCandado(true);
         IcoSalir = CrearIcoSalir();
         IcoCheck = CrearIcoCheck();
         IcoFlecha = CrearIcoFlecha();
@@ -592,14 +591,13 @@ public static class SpriteFactory
         return L.Textura();
     }
 
-    static Texture2D CrearIcoCandado(bool abierto = false)
+    static Texture2D CrearIcoCandado()
     {
         var L = new Lienzo(64, 64, 1);
-        L.Forma((x, y) => Lienzo.Caja(x, y, 32, 22, 14, 12, 3), Color.white);
-        if (abierto)
-            L.Forma((x, y) => Lienzo.Arco(x, y, 35, 34, 9.5f, 5f, 0f, 145f), Color.white);
-        else
-            L.Forma((x, y) => Lienzo.Arco(x, y, 32, 34, 9.5f, 5f, 0f, 180f), Color.white);
+        System.Func<float, float, float> cuerpo = (x, y) => Lienzo.Caja(x, y, 32, 22, 21, 15, 4);
+        System.Func<float, float, float> agujero = (x, y) => Mathf.Min(Lienzo.Circulo(x, y, 32, 24, 3.2f), Lienzo.Caja(x, y, 32, 19, 1.8f, 4.2f, 1.2f));
+        L.Forma((x, y) => Mathf.Max(cuerpo(x, y), -agujero(x, y)), Color.white);
+        L.Forma((x, y) => Lienzo.Arco(x, y, 32, 37, 14, 7f, 0f, 180f), Color.white);
         return L.Textura();
     }
 
