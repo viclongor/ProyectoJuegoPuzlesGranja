@@ -18,6 +18,7 @@ public partial class Interfaz : MonoBehaviour
     float progresoMostrado;
     bool victoria; float tVictoria;
     bool selector; float tSelector;
+    bool selectorDesdeMenu;
     int mundoSelector;
     bool bloquearBarras;
 
@@ -50,13 +51,22 @@ public partial class Interfaz : MonoBehaviour
     {
         mundoSelector = gm.MundoActual;
         selector = true;
+        selectorDesdeMenu = false;
         tSelector = Time.time;
+    }
+
+    void CerrarSelector()
+    {
+        selector = false;
+        if (selectorDesdeMenu) AbrirMenu();
+        selectorDesdeMenu = false;
     }
 
     public void AlCargarPuzle()
     {
         victoria = false;
         selector = false;
+        selectorDesdeMenu = false;
         progresoMostrado = 0f;
     }
 
@@ -64,6 +74,7 @@ public partial class Interfaz : MonoBehaviour
     {
         victoria = false;
         selector = false;
+        selectorDesdeMenu = false;
         progresoMostrado = 0f;
         var d = Levels.Todos[gm.NivelActual];
         Mostrar("Nivel " + (gm.NivelActual + 1) + ": " + d.nombre);
@@ -265,8 +276,7 @@ public partial class Interfaz : MonoBehaviour
         // El carácter cubre distribuciones que no informan de KeyCode.BackQuote.
         if (e.keyCode == KeyCode.BackQuote || e.character == 'º' || e.character == 'ª')
         {
-            gm.DesbloquearTodos();
-            Mostrar("Todos los " + Levels.Todos.Length + " niveles desbloqueados");
+            AlternarDesbloqueo();
             e.Use();
             return;
         }
@@ -278,8 +288,8 @@ public partial class Interfaz : MonoBehaviour
             case KeyCode.H: AbrirTutorial(gm.MundoActual); break;
             case KeyCode.Z: if (!Modal) gm.Deshacer(); break;
             case KeyCode.R: gm.Reiniciar(); break;
-            case KeyCode.L: if (!EnSupervivencia) { if (selector) selector = false; else AbrirSelector(); } break;
-            case KeyCode.Escape: selector = false; tutorial = false; break;
+            case KeyCode.L: if (!EnSupervivencia) { if (selector) CerrarSelector(); else AbrirSelector(); } break;
+            case KeyCode.Escape: if (selector) CerrarSelector(); tutorial = false; break;
             case KeyCode.Return: case KeyCode.KeypadEnter: case KeyCode.N:
                 if (victoria) gm.SiguienteNivel(); else usado = false;
                 break;
@@ -574,6 +584,7 @@ public partial class Interfaz : MonoBehaviour
             {
                 gm.CargarNivel(i);
                 selector = false;
+                selectorDesdeMenu = false;
             }
             if (libre) Texto(rc, (k + 1).ToString(), u * 0.5f, MarronTexto, TextAnchor.MiddleCenter, true, false);
             if (hecho)
@@ -581,9 +592,14 @@ public partial class Interfaz : MonoBehaviour
                     SpriteFactory.IcoCheck, new Color(0.2f, 0.5f, 0.15f));
         }
 
-        Rect rCerrar = new Rect(r.center.x - u * 1.6f, r.yMax - u * 0.94f, u * 3.2f, u * 0.72f);
-        if (Boton(rCerrar, Crema, null, null, MarronTexto)) selector = false;
-        Texto(rCerrar, "Cerrar", u * 0.32f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+        float cerrarW = u * 1.8f, botonGap = u * 0.2f;
+        Rect rCerrar = new Rect(r.xMax - gap - cerrarW, r.yMax - u * 0.94f, cerrarW, u * 0.72f);
+        Rect rDesbloqueo = new Rect(r.x + gap, rCerrar.y, rCerrar.x - r.x - gap - botonGap, rCerrar.height);
+        bool activo = gm.DesbloqueoActivo;
+        if (Boton(rDesbloqueo, activo ? new Color(0.86f, 0.76f, 0.93f) : Amarillo, null, null, MarronTexto)) AlternarDesbloqueo();
+        Texto(rDesbloqueo, activo ? "Bloquear niveles" : "Desbloquear niveles", u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+        if (Boton(rCerrar, Crema, null, null, MarronTexto)) CerrarSelector();
+        Texto(rCerrar, "Cerrar", u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, true, false);
 
         GUI.matrix = prev;
     }
@@ -633,12 +649,12 @@ public partial class Interfaz : MonoBehaviour
             float tam = u * (0.35f + hv * 0.35f);
             float y = Mathf.Repeat(hd * Screen.height + t * Screen.height * (0.25f + hv * 0.2f), Screen.height + tam) - tam;
             float x = hx * Screen.width + Mathf.Sin(t * 2f + i) * u * 0.5f;
-            Color c = datos.extra ? (i % 3 == 0 ? new Color(1f, 0.82f, 0.4f) : (i % 3 == 1 ? new Color(0.8f, 0.7f, 1f) : Color.white))
+            Color c = datos.extra ? Tema.ColorBrilloExtra(i)
                 : (datos.invierno ? (i % 2 == 0 ? new Color(0.8f, 0.94f, 1f) : Color.white)
                 : (datos.verano ? (i % 2 == 0 ? new Color(1f, 0.82f, 0.3f) : new Color(1f, 0.63f, 0.22f))
                 : (datos.otono ? Tema.ColorHojaCayendo(i) : new Color(0.45f, 0.75f, 0.3f))));
             GUI.color = new Color(c.r, c.g, c.b, a);
-            Texture adorno = datos.invierno ? SpriteFactory.Copo.texture : (datos.verano ? SpriteFactory.Chispa.texture : SpriteFactory.Hoja.texture);
+            Texture adorno = datos.extra ? SpriteFactory.BrilloExtra.texture : (datos.invierno ? SpriteFactory.Copo.texture : (datos.verano ? SpriteFactory.Chispa.texture : SpriteFactory.Hoja.texture));
             GUI.DrawTexture(new Rect(x, y, tam, tam * (0.4f + 0.6f * Mathf.Abs(Mathf.Sin(t * 3f + i)))), adorno);
         }
         GUI.color = old;

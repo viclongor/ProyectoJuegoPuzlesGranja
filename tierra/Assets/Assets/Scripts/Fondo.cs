@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Fondo: césped estacional, hierbas y adornos alrededor del tablero, sombras de nubes
-// y hojas o copos que caen en otoño e invierno.
+// y hojas, copos o brillos según el mundo.
 public class Fondo : MonoBehaviour
 {
     SpriteRenderer cesped;
@@ -50,7 +50,7 @@ public class Fondo : MonoBehaviour
             go.transform.SetParent(deco, false);
             go.transform.position = new Vector3(x, y, 0f);
             var sr = go.AddComponent<SpriteRenderer>();
-            bool adorno = rnd.NextDouble() < (Tema.Otono ? 0.45 : (Tema.Verano || Tema.Invierno ? 0.4 : 0.3));
+            bool adorno = rnd.NextDouble() < (Tema.Otono || Tema.Extra ? 0.45 : (Tema.Verano || Tema.Invierno ? 0.4 : 0.3));
             sr.sprite = adorno ? adornos[rnd.Next(adornos.Length)] : Tema.Hierba;
             sr.sortingOrder = -50;
             float s = adorno ? 0.32f + (float)rnd.NextDouble() * 0.18f : 0.45f + (float)rnd.NextDouble() * 0.35f;
@@ -76,10 +76,13 @@ public class Fondo : MonoBehaviour
             }
         }
         for (int i = 0; i < nubes.Count; i++)
+        {
+            nubes[i].GetComponent<SpriteRenderer>().color = Tema.Extra ? new Color(0.08f, 0.02f, 0.15f, 0.18f) : new Color(0f, 0f, 0f, 0.1f);
             nubes[i].position = new Vector3(centro.x + Random.Range(-RecorridoNubes, RecorridoNubes),
                                             centro.y + Random.Range(-dh * 0.7f - 2f, dh * 0.7f + 2f), 0f);
+        }
 
-        // hojas en otoño y copos en invierno
+        // hojas en otoño, copos en invierno y brillos en Extra
         if (hojas.Count == 0)
         {
             for (int i = 0; i < NumHojas; i++)
@@ -95,22 +98,22 @@ public class Fondo : MonoBehaviour
         }
         for (int i = 0; i < hojas.Count; i++)
         {
-            hojas[i].t.gameObject.SetActive(Tema.Otono || Tema.Invierno);
-            hojas[i].sr.sprite = Tema.Invierno ? SpriteFactory.Copo : SpriteFactory.Hoja;
-            hojas[i].sr.color = Tema.Invierno ? new Color(0.87f, 0.96f, 1f, 0.8f) : Tema.ColorHojaCayendo(i);
+            hojas[i].t.gameObject.SetActive(Tema.Otono || Tema.Nieve || Tema.Extra);
+            hojas[i].sr.sprite = Tema.Extra ? SpriteFactory.BrilloExtra : (Tema.Nieve ? SpriteFactory.Copo : SpriteFactory.Hoja);
+            hojas[i].sr.color = Tema.Extra ? Tema.ColorBrilloExtra(i) : (Tema.Nieve ? new Color(0.87f, 0.96f, 1f, 0.8f) : Tema.ColorHojaCayendo(i));
             ReiniciarHoja(hojas[i], true);
         }
     }
 
     void ReiniciarHoja(HojaCayendo h, bool enCualquierAltura)
     {
-        float y = enCualquierAltura ? Random.Range(-extension.y, extension.y) : extension.y + Random.Range(0f, 2f);
+        float y = enCualquierAltura ? Random.Range(-extension.y, extension.y) : (Tema.Extra ? -extension.y - Random.Range(0f, 2f) : extension.y + Random.Range(0f, 2f));
         h.t.position = new Vector3(centro.x + Random.Range(-extension.x, extension.x), centro.y + y, 0f);
-        h.vel = Tema.Invierno ? Random.Range(0.3f, 0.65f) : Random.Range(0.5f, 1f);
+        h.vel = Tema.Extra ? Random.Range(0.18f, 0.4f) : (Tema.Nieve ? Random.Range(0.3f, 0.65f) : Random.Range(0.5f, 1f));
         h.fase = Random.Range(0f, 10f);
-        h.giro = Tema.Invierno ? Random.Range(-25f, 25f) : Random.Range(-120f, 120f);
-        h.amplitud = Random.Range(0.4f, 1f);
-        float s = Tema.Invierno ? Random.Range(0.2f, 0.35f) : Random.Range(0.3f, 0.45f);
+        h.giro = Tema.Extra ? Random.Range(-18f, 18f) : (Tema.Nieve ? Random.Range(-25f, 25f) : Random.Range(-120f, 120f));
+        h.amplitud = Tema.Extra ? Random.Range(0.7f, 1.3f) : Random.Range(0.4f, 1f);
+        float s = Tema.Extra ? Random.Range(0.2f, 0.32f) : (Tema.Nieve ? Random.Range(0.2f, 0.35f) : Random.Range(0.3f, 0.45f));
         h.t.localScale = new Vector3(s, s, 1f);
     }
 
@@ -125,19 +128,19 @@ public class Fondo : MonoBehaviour
             nubes[i].position = p;
         }
 
-        if (!Tema.Otono && !Tema.Invierno) return;
+        if (!Tema.Otono && !Tema.Nieve && !Tema.Extra) return;
         float t = Time.time;
         foreach (var h in hojas)
         {
             Vector3 p = h.t.position;
-            p.y -= h.vel * dt;
+            p.y += (Tema.Extra ? h.vel : -h.vel) * dt;  // los brillos ascienden, no son copos
             p.x += Mathf.Sin(t * 1.5f + h.fase) * h.amplitud * dt;
             h.t.position = p;
             h.t.rotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 2f + h.fase) * 40f + h.giro * Mathf.Sin(t * 0.5f + h.fase));
-            float escalaX = Tema.Invierno ? 1f : Mathf.Abs(Mathf.Sin(t * 2.5f + h.fase)) * 0.7f + 0.3f;   // hojas: efecto de voltereta
+            float escalaX = Tema.Extra ? 0.75f + 0.25f * Mathf.Sin(t * 2.5f + h.fase) : (Tema.Nieve ? 1f : Mathf.Abs(Mathf.Sin(t * 2.5f + h.fase)) * 0.7f + 0.3f);
             Vector3 esc = h.t.localScale;
             h.t.localScale = new Vector3(esc.y * escalaX, esc.y, 1f);
-            if (p.y < centro.y - extension.y - 1f) ReiniciarHoja(h, false);
+            if (Tema.Extra ? p.y > centro.y + extension.y + 1f : p.y < centro.y - extension.y - 1f) ReiniciarHoja(h, false);
         }
     }
 }

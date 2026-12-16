@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprueba la campaña de 90 niveles y sus reglas y, opcionalmente, ejecuta Unity."""
+"""Comprueba la campaña de 90 niveles, el menú y sus reglas y, opcionalmente, ejecuta Unity."""
 
 import argparse
 import os
@@ -349,7 +349,30 @@ def estaticas():
             resultado = minimo(filas)
             comprobar(resultado == cubos, f"{nombre}: mínimo {resultado}, esperado {cubos}")
     comprobar(alcanza([".#."], (0, 0), (2, 0)), "Las rocas normales no bloquean el agua")
-    print("MUNDOS ESTÁTICO OK: 90 niveles; 20 por mundo, 10 extra; soluciones y mínimos, mecánicas combinadas y rocas sin bloqueo.", flush=True)
+    interfaz_estatica()
+    print("MUNDOS ESTÁTICO OK: 90 niveles; 20 por mundo, 10 extra; soluciones y mínimos, mecánicas combinadas, menú y estética propia de Extra.", flush=True)
+
+
+def interfaz_estatica():
+    scripts = LEVELS.parent
+    menu = (scripts / "Interfaz.Menu.cs").read_text()
+    interfaz = (scripts / "Interfaz.cs").read_text()
+    gm = (scripts / "GameManager.cs").read_text()
+    tema = (scripts / "Tema.cs").read_text()
+    fondo = (scripts / "Fondo.cs").read_text()
+    tutorial = (scripts / "Interfaz.Tutorial.cs").read_text()
+    for etiqueta in ('"Jugar"', '"Supervivencia online"', '"Niveles"', '"Bloquear niveles"', '"Desbloquear niveles"', '"Cerrar juego"'):
+        comprobar(etiqueta in menu, f"El menú principal debe mostrar {etiqueta}")
+    comprobar('CerrarJuego();' in menu or ')) CerrarJuego();' in menu, "El botón de salida debe llamar al cierre real")
+    comprobar('Application.Quit();' in menu and 'PlayerPrefs.Save();' in menu and 'sup.Salir();' in menu, "El cierre guarda y desconecta antes de salir")
+    comprobar('AlternarDesbloqueo();' in menu and 'AlternarDesbloqueo();' in interfaz, "El botón y el atajo comparten la alternancia")
+    comprobar('ClaveDesbloqueo' in gm and 'PlayerPrefs.SetInt(ClaveDesbloqueo, activo ? 1 : 0)' in gm and 'if (DesbloqueoActivo) return true;' in gm, "El desbloqueo es un estado separado del progreso")
+    comprobar('PlayerPrefs.SetInt(ClaveMax, Levels.Todos.Length - 1)' not in gm, "El modo no debe sobrescribir el progreso real")
+    for campo, sprite in (('Cesped', 'CespedExtra'), ('Hierba', 'HierbaExtra'), ('Adornos', 'AdornosExtra'), ('Rocas', 'RocaExtra'), ('CultivoFinal', 'CultivoExtra'), ('AguaCongelada', 'HieloExtra')):
+        comprobar(re.search(rf'{campo}.*?Extra \? SpriteFactory\.{sprite}', tema), f"Extra debe tener prioridad para {campo}")
+    comprobar('Tema.Nieve' in fondo and 'SpriteFactory.BrilloExtra' in fondo and 'SpriteFactory.Copo' in fondo, "El fondo diferencia brillos de Extra y copos de Invierno")
+    comprobar('datos.extra ? SpriteFactory.BrilloExtra.texture' in interfaz, "La transición de Extra no debe mostrar copos")
+    comprobar('g.extra ? SpriteFactory.RocaExtra' in tutorial and 'g.extra ? SpriteFactory.HieloExtra' in tutorial and 'g.extra ? SpriteFactory.CultivoExtra' in tutorial, "El tutorial de Extra usa sus propios gráficos")
 
 
 def contenido(path):
@@ -388,7 +411,7 @@ def ejecutable(build, timeout, logs):
                     proceso.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     pass
-                print("MUNDOS UNITY OK: 90 niveles resueltos; guardados, tecla º, mecánicas combinadas, hielo, reinicio y supervivencia.", flush=True)
+                print("MUNDOS UNITY OK: 90 niveles resueltos; guardados, menú, alternancia de desbloqueo, estética de Extra, hielo, reinicio y supervivencia.", flush=True)
                 return
             if proceso.poll() is not None:
                 raise RuntimeError(f"El ejecutable terminó sin resultado (código {proceso.returncode})")

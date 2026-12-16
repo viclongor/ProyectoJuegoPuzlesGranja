@@ -107,13 +107,15 @@ public class Fx : MonoBehaviour
 
     public void Congelar(Vector3 pos)
     {
-        Color hielo = new Color(0.72f, 0.92f, 1f);
+        Color hielo = Tema.Extra ? new Color(0.75f, 0.61f, 1f) : new Color(0.72f, 0.92f, 1f);
         Emitir(SpriteFactory.Marco, pos, Vector3.zero, 0.45f, A(hielo, 0.95f), A(hielo, 0f), 0.6f, 1.65f, 0f, 0f, 0f, 2500);
         for (int i = 0; i < 6; i++)
         {
             float ang = i * Mathf.PI / 3f;
             Vector3 v = new Vector3(Mathf.Cos(ang), Mathf.Sin(ang), 0f) * Random.Range(0.7f, 1.4f);
-            Emitir(SpriteFactory.Copo, pos, v, Random.Range(0.4f, 0.65f), Color.white, A(hielo, 0f),
+            Sprite s = Tema.Extra ? (i % 2 == 0 ? SpriteFactory.BrilloExtra : SpriteFactory.CristalExtra) : SpriteFactory.Copo;
+            Color c = Tema.Extra && i % 2 == 0 ? Tema.ColorBrilloExtra(i) : Color.white;
+            Emitir(s, pos, v, Random.Range(0.4f, 0.65f), c, A(hielo, 0f),
                 Random.Range(0.16f, 0.25f), 0.08f, 0f, Random.Range(-90f, 90f), 1f);
         }
     }

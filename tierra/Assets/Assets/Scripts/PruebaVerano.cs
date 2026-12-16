@@ -21,6 +21,7 @@ sealed class PruebaVerano : MonoBehaviour
     IEnumerator Start()
     {
         yield return null;
+        bool correcto = false;
         try
         {
             const BindingFlags privado = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -47,13 +48,15 @@ sealed class PruebaVerano : MonoBehaviour
             CampanaExtra();
             Supervivencia();
             Debug.Log("MUNDOS_TEST_OK 90");
+            correcto = true;
         }
         catch (Exception e)
         {
             while (e.InnerException != null) e = e.InnerException;
             Debug.LogError("MUNDOS_TEST_FAIL " + e.GetType().Name + ": " + e.Message);
         }
-        Application.Quit();
+        if (correcto) gm.GetComponent<Interfaz>().CerrarJuego();
+        else Application.Quit();
     }
 
     static void Comprobar(bool condicion, string mensaje)
@@ -139,6 +142,7 @@ sealed class PruebaVerano : MonoBehaviour
         int anteriorMax = PlayerPrefs.GetInt(GameManager.ClaveMax, 0), anteriorNivel = PlayerPrefs.GetInt(GameManager.ClaveNivel, 0);
         bool teniaMax = PlayerPrefs.HasKey(GameManager.ClaveMax), teniaNivel = PlayerPrefs.HasKey(GameManager.ClaveNivel);
         int anteriorOrden = PlayerPrefs.GetInt(orden, 0); bool teniaOrden = PlayerPrefs.HasKey(orden);
+        int anteriorDesbloqueo = PlayerPrefs.GetInt(GameManager.ClaveDesbloqueo, 0); bool teniaDesbloqueo = PlayerPrefs.HasKey(GameManager.ClaveDesbloqueo);
         var migrar = typeof(GameManager).GetMethod("MigrarProgreso", BindingFlags.Static | BindingFlags.NonPublic);
         Action limpiar = () => { for (int i = 0; i < hechos.Length; i++) PlayerPrefs.DeleteKey(GameManager.ClaveHecho + i); };
         try
@@ -189,6 +193,7 @@ sealed class PruebaVerano : MonoBehaviour
             if (teniaMax) PlayerPrefs.SetInt(GameManager.ClaveMax, anteriorMax); else PlayerPrefs.DeleteKey(GameManager.ClaveMax);
             if (teniaNivel) PlayerPrefs.SetInt(GameManager.ClaveNivel, anteriorNivel); else PlayerPrefs.DeleteKey(GameManager.ClaveNivel);
             if (teniaOrden) PlayerPrefs.SetInt(orden, anteriorOrden); else PlayerPrefs.DeleteKey(orden);
+            if (teniaDesbloqueo) PlayerPrefs.SetInt(GameManager.ClaveDesbloqueo, anteriorDesbloqueo); else PlayerPrefs.DeleteKey(GameManager.ClaveDesbloqueo);
             PlayerPrefs.Save();
         }
     }
@@ -196,43 +201,103 @@ sealed class PruebaVerano : MonoBehaviour
     void AtajoDesbloqueo()
     {
         var ui = gm.GetComponent<Interfaz>();
-        var teclado = typeof(Interfaz).GetMethod("Teclado", BindingFlags.Instance | BindingFlags.NonPublic);
-        var selector = typeof(Interfaz).GetField("selector", BindingFlags.Instance | BindingFlags.NonPublic);
-        var mundoSelector = typeof(Interfaz).GetField("mundoSelector", BindingFlags.Instance | BindingFlags.NonPublic);
-        var abrirSelector = typeof(Interfaz).GetMethod("AbrirSelector", BindingFlags.Instance | BindingFlags.NonPublic);
-        Comprobar(ui != null && teclado != null && selector != null && mundoSelector != null && abrirSelector != null, "selector y atajo disponibles");
-        int max = PlayerPrefs.GetInt(GameManager.ClaveMax, 0);
-        bool teniaMax = PlayerPrefs.HasKey(GameManager.ClaveMax);
+        const BindingFlags privado = BindingFlags.Instance | BindingFlags.NonPublic;
+        var teclado = typeof(Interfaz).GetMethod("Teclado", privado);
+        var selector = typeof(Interfaz).GetField("selector", privado);
+        var mundoSelector = typeof(Interfaz).GetField("mundoSelector", privado);
+        var abrirSelector = typeof(Interfaz).GetMethod("AbrirSelector", privado);
+        var desdeMenu = typeof(Interfaz).GetMethod("AbrirNivelesDesdeMenu", privado);
+        var cerrarSelector = typeof(Interfaz).GetMethod("CerrarSelector", privado);
+        var alternar = typeof(Interfaz).GetMethod("AlternarDesbloqueo", privado);
+        var migrar = typeof(GameManager).GetMethod("MigrarProgreso", BindingFlags.Static | BindingFlags.NonPublic);
+        Comprobar(ui != null && teclado != null && selector != null && mundoSelector != null && abrirSelector != null && desdeMenu != null && cerrarSelector != null && alternar != null && migrar != null, "selector, botón y atajo disponibles");
+        Comprobar(typeof(Interfaz).GetMethod("CerrarJuego") != null, "el menú tiene una salida real del juego");
+        int max = PlayerPrefs.GetInt(GameManager.ClaveMax, 0), nivel = PlayerPrefs.GetInt(GameManager.ClaveNivel, 0);
+        bool teniaMax = PlayerPrefs.HasKey(GameManager.ClaveMax), teniaNivel = PlayerPrefs.HasKey(GameManager.ClaveNivel);
+        int desbloqueo = PlayerPrefs.GetInt(GameManager.ClaveDesbloqueo, 0); bool teniaDesbloqueo = PlayerPrefs.HasKey(GameManager.ClaveDesbloqueo);
+        const string orden = "PuzleCultivos_OrdenMundos";
+        int version = PlayerPrefs.GetInt(orden, 0); bool teniaVersion = PlayerPrefs.HasKey(orden);
+        int nivelActual = gm.NivelActual;
         int[] hechos = new int[Levels.Todos.Length];
         for (int i = 0; i < hechos.Length; i++) hechos[i] = PlayerPrefs.HasKey(GameManager.ClaveHecho + i) ? PlayerPrefs.GetInt(GameManager.ClaveHecho + i, 0) : -1;
         int control = GUIUtility.keyboardControl;
+        Action limpiar = () => { for (int i = 0; i < hechos.Length; i++) PlayerPrefs.DeleteKey(GameManager.ClaveHecho + i); };
+        Action<KeyCode, char> tecla = (codigo, caracter) => teclado.Invoke(ui, new object[] { new Event { type = EventType.KeyDown, keyCode = codigo, character = caracter } });
         try
         {
-            for (int i = 0; i < hechos.Length; i++) PlayerPrefs.DeleteKey(GameManager.ClaveHecho + i);
+            limpiar();
             PlayerPrefs.SetInt(GameManager.ClaveMax, 0);
+            PlayerPrefs.SetInt(GameManager.ClaveNivel, 0);
+            PlayerPrefs.SetInt(GameManager.ClaveDesbloqueo, 0);
+            PlayerPrefs.SetInt(orden, 2);
             GUIUtility.keyboardControl = 0;
             ui.AbrirMenu();
-            Comprobar(!gm.NivelDesbloqueado(89), "el extra empieza bloqueado");
-            teclado.Invoke(ui, new object[] { new Event { type = EventType.KeyDown, keyCode = KeyCode.BackQuote, character = 'º' } });
+            Comprobar(ui.Modal && !gm.NivelDesbloqueado(89), "el extra empieza bloqueado y el menú es modal");
+            tecla(KeyCode.BackQuote, 'º');
             for (int i = 0; i < Levels.Todos.Length; i++) Comprobar(gm.NivelDesbloqueado(i) && !gm.NivelCompletado(i), "el atajo desbloquea sin completar: " + i);
-            Comprobar(PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 89, "el atajo guarda el desbloqueo completo");
-            typeof(GameManager).GetMethod("MigrarProgreso", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
-            Comprobar(PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 89, "la migración no revierte el desbloqueo");
+            Comprobar(gm.DesbloqueoActivo && PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 0 && PlayerPrefs.GetInt(GameManager.ClaveDesbloqueo, 0) == 1, "el atajo guarda el modo sin tocar el progreso real");
+            migrar.Invoke(null, null);
+            Comprobar(gm.DesbloqueoActivo && PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 0, "la migración no revierte el modo ni cambia el progreso");
+            alternar.Invoke(ui, null); // el mismo método que el botón del menú y del selector
+            Comprobar(!gm.DesbloqueoActivo && !gm.NivelDesbloqueado(1) && !gm.NivelDesbloqueado(89), "el botón vuelve a bloquear los niveles");
 
-            PlayerPrefs.SetInt(GameManager.ClaveMax, 0);
-            ui.CerrarMenus();
-            abrirSelector.Invoke(ui, null);
-            Comprobar((bool)selector.GetValue(ui) && (int)mundoSelector.GetValue(ui) == gm.MundoActual, "el selector abre en el mundo actual");
-            teclado.Invoke(ui, new object[] { new Event { type = EventType.KeyDown, keyCode = KeyCode.None, character = 'º' } });
+            desdeMenu.Invoke(ui, null);
+            Comprobar((bool)selector.GetValue(ui) && (int)mundoSelector.GetValue(ui) == gm.MundoActual, "el botón Niveles abre el selector desde el menú");
+            tecla(KeyCode.None, 'º');
             Comprobar(gm.NivelDesbloqueado(89), "el carácter º funciona en el selector aunque KeyCode sea None");
-            PlayerPrefs.SetInt(GameManager.ClaveMax, 0);
             GUIUtility.keyboardControl = 7;
-            teclado.Invoke(ui, new object[] { new Event { type = EventType.KeyDown, keyCode = KeyCode.None, character = 'ª' } });
-            Comprobar(gm.NivelDesbloqueado(89), "la tecla con Shift también desbloquea incluso con foco de texto");
+            tecla(KeyCode.None, 'ª');
+            Comprobar(!gm.NivelDesbloqueado(89), "la tecla con Shift vuelve a bloquear incluso con foco de texto");
             GUIUtility.keyboardControl = 0;
-            PlayerPrefs.SetInt(GameManager.ClaveMax, 0);
-            teclado.Invoke(ui, new object[] { new Event { type = EventType.KeyDown, keyCode = KeyCode.Alpha1, character = '1' } });
+            tecla(KeyCode.Alpha1, '1');
             Comprobar(!gm.NivelDesbloqueado(89), "el 1 no activa el atajo");
+            cerrarSelector.Invoke(ui, null);
+            Comprobar(!(bool)selector.GetValue(ui) && ui.Modal, "cerrar el selector del menú vuelve al menú");
+
+            for (int i = 0; i < 3; i++) PlayerPrefs.SetInt(GameManager.ClaveHecho + i, 1);
+            PlayerPrefs.SetInt(GameManager.ClaveMax, 3);
+            PlayerPrefs.SetInt(GameManager.ClaveNivel, 2);
+            gm.DesbloquearTodos();
+            PlayerPrefs.SetInt(GameManager.ClaveNivel, 89);
+            Comprobar(gm.NivelParaContinuar() == 89, "el nivel guardado es accesible mientras el modo está activo");
+            tecla(KeyCode.BackQuote, 'º');
+            Comprobar(!gm.DesbloqueoActivo && PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 3 && gm.NivelDesbloqueado(3) && !gm.NivelDesbloqueado(4) && !gm.NivelDesbloqueado(89), "bloquear restaura exactamente el progreso previo");
+            for (int i = 0; i < 3; i++) Comprobar(gm.NivelCompletado(i), "las victorias reales no se borran: " + i);
+            Comprobar(PlayerPrefs.GetInt(GameManager.ClaveNivel, 0) == 3 && gm.NivelParaContinuar() == 3, "no se continúa en un nivel que volvió a bloquearse");
+
+            limpiar();
+            PlayerPrefs.SetInt(GameManager.ClaveHecho + 0, 1);
+            PlayerPrefs.SetInt(GameManager.ClaveHecho + 1, 1);
+            PlayerPrefs.SetInt(GameManager.ClaveHecho + 88, 1);
+            PlayerPrefs.SetInt(GameManager.ClaveMax, 89);
+            PlayerPrefs.SetInt(GameManager.ClaveNivel, 89);
+            PlayerPrefs.DeleteKey(GameManager.ClaveDesbloqueo);
+            migrar.Invoke(null, null);
+            Comprobar(gm.DesbloqueoActivo && PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 2 && gm.NivelDesbloqueado(89), "el desbloqueo antiguo se convierte en modo reversible sin perder victorias");
+            gm.AlternarDesbloqueo();
+            Comprobar(!gm.DesbloqueoActivo && !gm.NivelDesbloqueado(89) && gm.NivelDesbloqueado(2) && !gm.NivelDesbloqueado(3), "el guardado antiguo también se puede volver a bloquear");
+            for (int i = 0; i < 89; i++) PlayerPrefs.SetInt(GameManager.ClaveHecho + i, 1);
+            PlayerPrefs.SetInt(GameManager.ClaveMax, 89);
+            PlayerPrefs.DeleteKey(GameManager.ClaveDesbloqueo);
+            migrar.Invoke(null, null);
+            Comprobar(!gm.DesbloqueoActivo && gm.NivelDesbloqueado(89) && !gm.NivelCompletado(89), "un 89 alcanzado de verdad no se confunde con el atajo antiguo");
+
+            limpiar();
+            PlayerPrefs.SetInt(GameManager.ClaveMax, 0);
+            PlayerPrefs.SetInt(GameManager.ClaveNivel, 0);
+            PlayerPrefs.SetInt(GameManager.ClaveDesbloqueo, 0);
+            gm.CargarNivel(0, true);
+            gm.AlternarDesbloqueo();
+            Accion(4, 3); Accion(2, 2);
+            Comprobar(gm.Ganado && gm.NivelCompletado(0) && PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 1, "una victoria real durante el desbloqueo conserva el progreso");
+            gm.CargarNivel(2, true);
+            Accion(0, 3); Accion(5, 3); Accion(3, 2);
+            Comprobar(gm.Ganado && gm.NivelCompletado(2) && PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 1, "saltar con el modo no abre el resto de la campaña");
+            gm.AlternarDesbloqueo();
+            Comprobar(gm.NivelDesbloqueado(1) && gm.NivelDesbloqueado(2) && !gm.NivelDesbloqueado(3), "una victoria aislada sigue disponible en su mundo sin abrir niveles posteriores");
+            gm.CargarNivel(1, true);
+            Accion(1, 3); Accion(5, 3); Accion(3, 2);
+            Comprobar(gm.Ganado && gm.NivelCompletado(1) && PlayerPrefs.GetInt(GameManager.ClaveMax, 0) == 3, "las victorias reales conectadas avanzan el progreso al volver al orden");
         }
         finally
         {
@@ -242,6 +307,11 @@ sealed class PruebaVerano : MonoBehaviour
                 else PlayerPrefs.SetInt(GameManager.ClaveHecho + i, hechos[i]);
             }
             if (teniaMax) PlayerPrefs.SetInt(GameManager.ClaveMax, max); else PlayerPrefs.DeleteKey(GameManager.ClaveMax);
+            if (teniaNivel) PlayerPrefs.SetInt(GameManager.ClaveNivel, nivel); else PlayerPrefs.DeleteKey(GameManager.ClaveNivel);
+            if (teniaDesbloqueo) PlayerPrefs.SetInt(GameManager.ClaveDesbloqueo, desbloqueo); else PlayerPrefs.DeleteKey(GameManager.ClaveDesbloqueo);
+            if (teniaVersion) PlayerPrefs.SetInt(orden, version); else PlayerPrefs.DeleteKey(orden);
+            gm.CargarNivel(nivelActual, true);
+            if (teniaNivel) PlayerPrefs.SetInt(GameManager.ClaveNivel, nivel); else PlayerPrefs.DeleteKey(GameManager.ClaveNivel);
             PlayerPrefs.Save();
             GUIUtility.keyboardControl = control;
             ui.AbrirMenu();
@@ -316,6 +386,8 @@ sealed class PruebaVerano : MonoBehaviour
     {
         gm.CargarPuzle(new LevelData { mundo = Levels.Invierno, cubos = 2, filas = new[] { ".........", ".........", "........." } });
         Comprobar(gm.CubosCongelados && !gm.PuedeDeshacer && gm.CubosRestantes == 2, "invierno empieza sin deshacer");
+        Comprobar(Tema.Nieve && Tema.Cesped == SpriteFactory.CespedInvierno && Tema.CultivoFinal == SpriteFactory.CultivoInvierno && Tema.AguaCongelada == SpriteFactory.Hielo, "invierno conserva la nieve y sus gráficos");
+        ComprobarParticulasFondo(SpriteFactory.Copo);
         Accion(0, 1);
         Comprobar(!gm.PuedeDeshacer && gm.CubosRestantes == 1 && gm.Mojadas == 9, "el primer cubo se congela y sigue regando");
         Accion(1, 1);
@@ -388,7 +460,11 @@ sealed class PruebaVerano : MonoBehaviour
 
         var d = new LevelData { mundo = Levels.Extra, cubos = 2, filas = new[] { ".......", "..M....", "..A...#" } };
         gm.CargarPuzle(d);
-        Comprobar(gm.CubosCongelados && Tema.Extra && Tema.Invierno && !gm.PuedeDeshacer, "el extra activa el hielo y su tema");
+        Comprobar(gm.CubosCongelados && Tema.Extra && Tema.Invierno && !Tema.Nieve && !gm.PuedeDeshacer, "el extra activa el hielo sin la estética de nieve");
+        Comprobar(Tema.Cesped == SpriteFactory.CespedExtra && Tema.Cesped != SpriteFactory.CespedInvierno && Tema.Hierba == SpriteFactory.HierbaExtra && Tema.Hierba != SpriteFactory.HierbaInvierno, "extra tiene césped e hierba propios");
+        Comprobar(Tema.Rocas == SpriteFactory.RocaExtra && Tema.Rocas[0] != SpriteFactory.RocaInvierno[0] && Tema.Adornos == SpriteFactory.AdornosExtra && Array.IndexOf(Tema.Adornos, SpriteFactory.Copo) < 0, "las rocas y adornos de extra no son los de nieve");
+        Comprobar(Tema.CultivoFinal == SpriteFactory.CultivoExtra && Tema.CultivoFinal != SpriteFactory.CultivoInvierno && Tema.AguaCongelada == SpriteFactory.HieloExtra && Tema.AguaCongelada != SpriteFactory.Hielo, "extra tiene cultivo y cubos congelados propios");
+        ComprobarParticulasFondo(SpriteFactory.BrilloExtra);
         Accion(1, 0);
         Comprobar(!gm.Ganado && gm.CubosRestantes == 1 && gm.Mojadas == 7 && gm.CubosQueRiegan(2, 0) == 1 && gm.CubosQueRiegan(3, 2) == 0,
             "el extra combina tierra normal, árida y muro bloqueante");
@@ -404,6 +480,18 @@ sealed class PruebaVerano : MonoBehaviour
         gm.Reiniciar();
         Comprobar(gm.Modo == ModoJuego.Normal && gm.MundoActual == Levels.Extra && gm.CubosRestantes == Levels.Todos[80].cubos && gm.Mojadas == 0,
             "reiniciar también funciona en un nivel normal del extra");
+    }
+
+    void ComprobarParticulasFondo(Sprite esperado)
+    {
+        var fondo = typeof(GameManager).GetField("fondo", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(gm);
+        var hojas = (System.Collections.IList)typeof(Fondo).GetField("hojas", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(fondo);
+        Comprobar(hojas.Count == 16, "el fondo mantiene sus partículas al cambiar de mundo");
+        foreach (var h in hojas)
+        {
+            var sr = (SpriteRenderer)h.GetType().GetField("sr").GetValue(h);
+            Comprobar(sr.gameObject.activeSelf && sr.sprite == esperado, "las partículas del fondo corresponden al mundo actual");
+        }
     }
 
     void CampanaPrimavera()
@@ -482,7 +570,7 @@ sealed class PruebaVerano : MonoBehaviour
             var d = Levels.Todos[Levels.PrimerNivel(Levels.Extra) + i];
             Comprobar(Tiene(d.filas, '.') && Tiene(d.filas, 'A') && Tiene(d.filas, 'M') && Tiene(d.filas, '#'), "mecánicas combinadas en " + d.nombre);
             Resolver(d, soluciones[i]);
-            Comprobar(gm.CubosCongelados && !gm.PuedeDeshacer && Tema.Extra && Tema.Invierno, "hielo y tema extra en " + d.nombre);
+            Comprobar(gm.CubosCongelados && !gm.PuedeDeshacer && Tema.Extra && Tema.Invierno && !Tema.Nieve, "hielo y tema propio de extra en " + d.nombre);
         }
     }
 

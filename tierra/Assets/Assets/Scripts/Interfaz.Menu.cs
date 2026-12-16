@@ -14,6 +14,11 @@ public partial class Interfaz
 
     static readonly Color RojoVida = new Color(0.85f, 0.2f, 0.2f);
     static readonly Color VerdeOk = new Color(0.25f, 0.6f, 0.2f);
+    static readonly Color MenuOscuro = new Color(0.09f, 0.23f, 0.21f);
+    static readonly Color MenuVerde = new Color(0.2f, 0.42f, 0.31f);
+    static readonly Color MenuClaro = new Color(0.97f, 0.95f, 0.84f);
+    static readonly Color MenuSuave = new Color(0.8f, 0.9f, 0.73f);
+    static readonly Color MenuDorado = new Color(1f, 0.85f, 0.42f);
 
     // ------------------------------------------------------------------
     // Navegación
@@ -24,6 +29,7 @@ public partial class Interfaz
         tPantalla = Time.time;
         victoria = false;
         selector = false;
+        selectorDesdeMenu = false;
         tutorial = false;
     }
 
@@ -39,18 +45,45 @@ public partial class Interfaz
         pantalla = Pantalla.Ninguna;
         victoria = false;
         selector = false;
+        selectorDesdeMenu = false;
         tutorial = false;
     }
 
     void Jugar()
     {
         CerrarMenus();
-        if (gm.Modo != ModoJuego.Normal) gm.VolverModoNormal();
+        int continuar = gm.NivelParaContinuar();
+        if (gm.Modo != ModoJuego.Normal || gm.NivelActual != continuar) gm.CargarNivel(continuar, true);
         // la primera vez en cada mundo se enseña el vídeo
         if (!gm.HayAguaColocada)
         {
             if (gm.NivelActual == Levels.PrimerNivel(gm.MundoActual)) AbrirTutorial(gm.MundoActual);
         }
+    }
+
+    void AbrirNivelesDesdeMenu()
+    {
+        CerrarMenus();
+        AbrirSelector();
+        selectorDesdeMenu = true;
+    }
+
+    void AlternarDesbloqueo()
+    {
+        bool activo = gm.AlternarDesbloqueo();
+        Mostrar(activo ? "Todos los " + Levels.Todos.Length + " niveles desbloqueados" : "Desbloqueo desactivado: se conserva tu progreso");
+    }
+
+    public void CerrarJuego()
+    {
+        if (sup != null) sup.Salir();
+        if (gm != null) gm.CancelarPulsacion();
+        PlayerPrefs.Save();
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     void SalirDeSupervivencia()
@@ -120,46 +153,103 @@ public partial class Interfaz
     // ------------------------------------------------------------------
     void PantallaPrincipal()
     {
-        Velo(0.4f);
-        float w = Mathf.Min(sa.width - u * 0.6f, u * 8f);
-        float h = u * 9.4f;
-        Matrix4x4 prev;
-        Rect r = AbrirPanel(w, h, null, out prev);
+        Velo(0.6f);
+        bool horizontal = sa.width >= sa.height * 1.15f && sa.width >= u * 12.5f;
+        float w = Mathf.Min(sa.width - u * 0.4f, u * (horizontal ? 13.2f : 8.4f));
+        float h = u * (horizontal ? 8.1f : 10.8f);
+        Rect r = new Rect(sa.center.x - w / 2f, sa.center.y - h / 2f, w, h);
+        float ajuste = Mathf.Min(1f, (sa.width - u * 0.3f) / w, (sa.height - u * 0.3f) / h);
+        float s = Mathf.Max(0.01f, Ease.OutBack((Time.time - tPantalla) * 3f) * ajuste);
+        Matrix4x4 prev = GUI.matrix;
+        GUIUtility.ScaleAroundPivot(new Vector2(s, s), r.center);
 
-        // título con cultivos que saltan
-        for (int i = 0; i < 3; i++)
-        {
-            float salto = Mathf.Abs(Mathf.Sin(Time.time * 3f + i * 0.9f)) * u * 0.2f;
-            float tam = i == 1 ? u * 1.3f : u * 1f;
-            float cx = r.center.x + (i - 1) * u * 1.3f;
-            Texture ico = i == 1 ? SpriteFactory.IcoCubo : (i == 0 ? SpriteFactory.Maduro.texture
-                : (Tema.Invierno ? SpriteFactory.CultivoInvierno.texture : (Tema.Verano ? SpriteFactory.Girasol.texture : SpriteFactory.Calabaza.texture)));
-            Icono(new Rect(cx - tam / 2f, r.y + u * 1.5f - tam - salto, tam, tam), ico, Color.white);
-        }
-        Texto(new Rect(r.x, r.y + u * 1.55f, r.width, u * 0.9f), "Puzle de Cultivos", u * 0.72f, new Color(0.33f, 0.55f, 0.2f));
-        Texto(new Rect(r.x, r.y + u * 2.35f, r.width, u * 0.5f), "Moja toda la tierra con los cubos justos", u * 0.28f,
-            MarronTexto, TextAnchor.MiddleCenter, false, false);
+        CajaConSombra(r, MenuOscuro);
+        float m = u * 0.25f;
+        Rect hero = horizontal ? new Rect(r.x + m, r.y + m, u * 4.6f, h - 2f * m)
+            : new Rect(r.x + m, r.y + m, w - 2f * m, u * 2.35f);
+        Rect acciones = horizontal ? new Rect(hero.xMax + m, r.y + m, r.xMax - m - hero.xMax - m, h - 2f * m)
+            : new Rect(r.x + m, hero.yMax + m, w - 2f * m, r.yMax - m - hero.yMax - m);
+        Caja(hero, MenuVerde);
+        Caja(acciones, MenuClaro);
+        DibujarHeroMenu(hero, horizontal);
 
-        float bx = r.x + u * 0.5f, bw = r.width - u * 1f, bh = u * 1.6f;
-        float y = r.y + u * 3.1f;
+        float hJugar = Mathf.Max(u * 1.08f, 48f), hLan = Mathf.Max(u * 1f, 48f);
+        float hCompacto = Mathf.Max(u * 0.82f, 44f), hSalir = Mathf.Max(u * 0.68f, 44f);
+        float gap = u * 0.15f, altoKicker = u * 0.3f;
+        float contenido = altoKicker + u * 0.2f + hJugar + hLan + 2f * hCompacto + hSalir + gap * 4f;
+        float x = acciones.x + u * 0.28f, ancho = acciones.width - u * 0.56f;
+        float y = acciones.y + Mathf.Max(u * 0.15f, (acciones.height - contenido) / 2f);
+        Texto(new Rect(x, y, ancho, altoKicker), "ELIGE CÓMO JUGAR", u * 0.25f, MenuVerde, TextAnchor.MiddleLeft, true, false);
+        y += altoKicker + u * 0.2f;
 
-        // Jugar (modo normal)
-        if (Boton(new Rect(bx, y, bw, bh), Amarillo, SpriteFactory.IcoFlecha, "Jugar", MarronTexto)) Jugar();
-        int n = PlayerPrefs.GetInt(GameManager.ClaveNivel, 0);
-        n = Mathf.Clamp(n, 0, Levels.Todos.Length - 1);
-        Texto(new Rect(bx, y + bh + u * 0.05f, bw, u * 0.5f),
-            "Continuar: Mundo " + (Levels.Todos[n].mundo + 1) + " · Nivel " + Levels.NumeroEnMundo(n), u * 0.27f,
-            MarronTexto, TextAnchor.MiddleCenter, false, false);
-        y += bh + u * 0.75f;
-
-        // Supervivencia en la red local
-        if (Boton(new Rect(bx, y, bw, bh), new Color(0.98f, 0.72f, 0.68f), SpriteFactory.IcoCorazon, "Supervivencia online", MarronTexto))
-            AbrirOnline();
-        Texto(new Rect(bx, y + bh + u * 0.05f, bw, u * 0.5f),
-            "LAN · hasta " + Supervivencia.MaxJugadores + " jugadores · sin Internet", u * 0.27f,
-            MarronTexto, TextAnchor.MiddleCenter, false, false);
+        int n = gm.NivelParaContinuar();
+        string continuar = "Continuar · Mundo " + (Levels.Todos[n].mundo + 1) + " · Nivel " + Levels.NumeroEnMundo(n);
+        if (BotonMenu(new Rect(x, y, ancho, hJugar), Amarillo, SpriteFactory.IcoFlecha, "Jugar", continuar, MarronTexto, u * 0.39f)) Jugar();
+        y += hJugar + gap;
+        if (BotonMenu(new Rect(x, y, ancho, hLan), MenuSuave, SpriteFactory.IcoCorazon, "Supervivencia online", "LAN · hasta " + Supervivencia.MaxJugadores + " jugadores · sin Internet", MarronTexto, u * 0.34f)) AbrirOnline();
+        y += hLan + gap;
+        if (BotonMenu(new Rect(x, y, ancho, hCompacto), new Color(0.89f, 0.92f, 0.78f), SpriteFactory.IcoNiveles, "Niveles", "Elige un mundo y un nivel", MarronTexto, u * 0.31f)) AbrirNivelesDesdeMenu();
+        y += hCompacto + gap;
+        bool activo = gm.DesbloqueoActivo;
+        string ayuda = activo ? "Pulsa otra vez para bloquear" : "Prueba cualquier nivel";
+        if (!Application.isMobilePlatform) ayuda = activo ? "º · pulsa otra vez para bloquear" : "º · prueba cualquier nivel";
+        if (BotonMenu(new Rect(x, y, ancho, hCompacto), activo ? new Color(0.86f, 0.76f, 0.93f) : new Color(0.92f, 0.88f, 0.72f),
+                activo ? SpriteFactory.IcoCandadoAbierto : SpriteFactory.IcoCandado, activo ? "Bloquear niveles" : "Desbloquear niveles", ayuda, MarronTexto, u * 0.31f)) AlternarDesbloqueo();
+        y += hCompacto + gap;
+        if (BotonMenu(new Rect(x, y, ancho, hSalir), new Color(0.93f, 0.74f, 0.65f), SpriteFactory.IcoSalir, "Cerrar juego", null, new Color(0.4f, 0.18f, 0.13f), u * 0.3f)) CerrarJuego();
 
         GUI.matrix = prev;
+    }
+
+    void DibujarHeroMenu(Rect r, bool horizontal)
+    {
+        float margen = u * 0.3f;
+        if (horizontal)
+        {
+            Texto(new Rect(r.x + margen, r.y + u * 0.35f, r.width - 2f * margen, u * 0.3f), "LA GRANJA TE ESPERA", u * 0.22f, MenuDorado, TextAnchor.MiddleCenter, true, false);
+            Texto(new Rect(r.x + margen, r.y + u * 0.8f, r.width - 2f * margen, u * 1.45f), "Puzle de\nCultivos", u * 0.66f, MenuClaro);
+            Texto(new Rect(r.x + margen, r.y + u * 2.3f, r.width - 2f * margen, u * 0.65f), "Moja toda la tierra\ncon los cubos justos", u * 0.29f, MenuSuave, TextAnchor.MiddleCenter, false, false);
+            DibujarCultivosMenu(r.center.x, r.y + u * 4.55f, u * 1.3f, u * 1.35f);
+            Texto(new Rect(r.x + margen, r.yMax - u * 0.85f, r.width - 2f * margen, u * 0.4f), "5 MUNDOS · 90 NIVELES", u * 0.26f, MenuDorado, TextAnchor.MiddleCenter, true, false);
+        }
+        else
+        {
+            Texto(new Rect(r.x + margen, r.y + u * 0.17f, r.width - 2f * margen, u * 0.65f), "Puzle de Cultivos", u * 0.57f, MenuClaro);
+            Texto(new Rect(r.x + margen, r.y + u * 0.8f, r.width - 2f * margen, u * 0.36f), "Moja toda la tierra con los cubos justos", u * 0.25f, MenuSuave, TextAnchor.MiddleCenter, false, false);
+            DibujarCultivosMenu(r.center.x, r.y + u * 1.93f, u * 0.72f, u * 0.95f);
+        }
+        Icono(new Rect(r.x + u * 0.18f, r.y + u * 0.18f, u * 0.22f, u * 0.22f), SpriteFactory.IcoChispa, MenuDorado);
+        Icono(new Rect(r.xMax - u * 0.4f, r.yMax - u * 0.4f, u * 0.22f, u * 0.22f), SpriteFactory.IcoChispa, MenuDorado);
+    }
+
+    void DibujarCultivosMenu(float centro, float baseY, float tam, float distancia)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            float salto = Mathf.Abs(Mathf.Sin(Time.time * 2.8f + i * 0.9f)) * u * 0.12f;
+            float lado = i == 1 ? tam * 1.14f : tam;
+            float cx = centro + (i - 1) * distancia;
+            Texture ico = i == 1 ? SpriteFactory.IcoCubo : (i == 0 ? SpriteFactory.Maduro.texture : (Tema.Extra ? SpriteFactory.CultivoExtra.texture : SpriteFactory.Girasol.texture));
+            Icono(new Rect(cx - lado / 2f, baseY - lado - salto, lado, lado), ico, Color.white);
+        }
+    }
+
+    bool BotonMenu(Rect r, Color fondo, Texture icono, string titulo, string detalle, Color texto, float tam)
+    {
+        bool pulsado = Boton(r, fondo, null, null, texto);
+        float lado = Mathf.Min(r.height * 0.62f, u * 0.7f);
+        float x = r.x + u * 0.2f;
+        Icono(new Rect(x, r.center.y - lado / 2f, lado, lado), icono, texto);
+        x += lado + u * 0.18f;
+        float ancho = r.xMax - u * 0.2f - x;
+        if (detalle == null)
+            Texto(new Rect(x, r.y, ancho, r.height), titulo, Mathf.Max(tam, 13f), texto, TextAnchor.MiddleLeft, true, false);
+        else
+        {
+            Texto(new Rect(x, r.y + r.height * 0.1f, ancho, r.height * 0.43f), titulo, Mathf.Max(tam, 13f), texto, TextAnchor.MiddleLeft, true, false);
+            Texto(new Rect(x, r.y + r.height * 0.55f, ancho, r.height * 0.35f), detalle, Mathf.Max(u * 0.22f, 10f), texto, TextAnchor.MiddleLeft, false, false);
+        }
+        return pulsado;
     }
 
     // ------------------------------------------------------------------

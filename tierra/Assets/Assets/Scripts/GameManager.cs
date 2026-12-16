@@ -27,6 +27,7 @@ public class GameManager : MonoBehaviour
     public const string ClaveNivel = "PuzleCultivos_Nivel";
     public const string ClaveMax = "PuzleCultivos_Max";
     public const string ClaveHecho = "PuzleCultivos_Hecho_";
+    public const string ClaveDesbloqueo = "PuzleCultivos_Desbloqueo";
     const string ClaveOrdenMundos = "PuzleCultivos_OrdenMundos";
     const int VersionCampana = 2;
 
@@ -52,7 +53,7 @@ public class GameManager : MonoBehaviour
     public bool PuedeDeshacer { get { return !CubosCongelados && historial.Count > 0; } }
     public bool HayAguaColocada { get { return CubosRestantes < CubosTotales; } }
     public int MundoActual { get { return datos != null ? datos.mundo : Levels.Primavera; } }
-    public bool CubosCongelados { get { return Levels.Mundos[MundoActual].invierno; } }
+    public bool CubosCongelados { get { return Levels.Mundos[MundoActual].invierno || Levels.Mundos[MundoActual].extra; } }
     public ModoJuego Modo { get; private set; }
     public bool Bloqueado { get; set; }          // la supervivencia bloquea el tablero fuera de tiempo
     public LevelData DatosActuales { get { return datos; } }
@@ -106,7 +107,7 @@ public class GameManager : MonoBehaviour
         ui.AbrirMenu();   // el juego empieza en el menú principal
 
         MigrarProgreso();
-        CargarNivel(Mathf.Clamp(PlayerPrefs.GetInt(ClaveNivel, 0), 0, Levels.Todos.Length - 1));
+        CargarNivel(NivelParaContinuar());
         Listo = true;
         PruebaVerano.Iniciar(this);
     }
@@ -149,7 +150,7 @@ public class GameManager : MonoBehaviour
     // Vuelve al nivel guardado del modo normal (por ejemplo, al salir de la supervivencia).
     public void VolverModoNormal()
     {
-        CargarNivel(Mathf.Clamp(PlayerPrefs.GetInt(ClaveNivel, 0), 0, Levels.Todos.Length - 1), true);
+        CargarNivel(NivelParaContinuar(), true);
     }
 
     void Montar(LevelData d, int semilla)
@@ -503,8 +504,7 @@ public class GameManager : MonoBehaviour
         }
 
         PlayerPrefs.SetInt(ClaveHecho + NivelActual, 1);
-        int siguiente = Mathf.Min(NivelActual + 1, Levels.Todos.Length - 1);
-        if (PlayerPrefs.GetInt(ClaveMax, 0) < siguiente) PlayerPrefs.SetInt(ClaveMax, siguiente);
+        AvanzarProgreso();
         PlayerPrefs.Save();
         StartCoroutine(SecuenciaVictoria(ox, oy, maxRetardo + 0.4f, true));
     }
@@ -573,6 +573,7 @@ public class GameManager : MonoBehaviour
     {
         int sig = NivelActual + 1;
         if (sig >= Levels.Todos.Length) sig = 0;
+        if (!NivelDesbloqueado(sig)) { ui.AbrirMenu(); return; }
         int mundoNuevo = Levels.Todos[sig].mundo;
         if (mundoNuevo != MundoActual) ui.TransicionMundo(mundoNuevo, () => CargarNivel(sig));
         else CargarNivel(sig);
@@ -583,44 +584,93 @@ public class GameManager : MonoBehaviour
     static void MigrarProgreso()
     {
         int version = PlayerPrefs.GetInt(ClaveOrdenMundos, 0);
-        if (version >= VersionCampana) return;
-        int anteriores = version == 1 ? 50 : 40;
-        int maxAnterior = Mathf.Clamp(PlayerPrefs.GetInt(ClaveMax, 0), 0, anteriores - 1);
-        int actualAnterior = Mathf.Clamp(PlayerPrefs.GetInt(ClaveNivel, 0), 0, anteriores - 1);
-        var hechos = new bool[Levels.Todos.Length];
-        for (int i = 0; i < anteriores; i++)
+        if (version < VersionCampana)
         {
-            int destino = version == 1 ? Levels.IndiceDesdeCampanaAnterior(i) : Levels.IndiceDesdeOrdenAnterior(i);
-            hechos[destino] = PlayerPrefs.GetInt(ClaveHecho + i, 0) == 1;
-        }
-        // Limpia primero los IDs antiguos para no dejar victorias en el mundo equivocado.
-        for (int i = 0; i < Levels.Todos.Length; i++) PlayerPrefs.DeleteKey(ClaveHecho + i);
-        for (int i = 0; i < hechos.Length; i++) if (hechos[i]) PlayerPrefs.SetInt(ClaveHecho + i, 1);
+            int anteriores = version == 1 ? 50 : 40;
+            int maxAnterior = Mathf.Clamp(PlayerPrefs.GetInt(ClaveMax, 0), 0, anteriores - 1);
+            int actualAnterior = Mathf.Clamp(PlayerPrefs.GetInt(ClaveNivel, 0), 0, anteriores - 1);
+            var hechos = new bool[Levels.Todos.Length];
+            for (int i = 0; i < anteriores; i++)
+            {
+                int destino = version == 1 ? Levels.IndiceDesdeCampanaAnterior(i) : Levels.IndiceDesdeOrdenAnterior(i);
+                hechos[destino] = Hecho(i);
+            }
+            // Limpia primero los IDs antiguos para no dejar victorias en el mundo equivocado.
+            for (int i = 0; i < Levels.Todos.Length; i++) PlayerPrefs.DeleteKey(ClaveHecho + i);
+            for (int i = 0; i < hechos.Length; i++) if (hechos[i]) PlayerPrefs.SetInt(ClaveHecho + i, 1);
 
-        int max = 0;
-        for (int i = 0; i < hechos.Length - 1 && hechos[i]; i++) max = i + 1;
-        int maxMapeado = version == 1 ? Levels.IndiceDesdeCampanaAnterior(maxAnterior) : Levels.IndiceDesdeOrdenAnterior(maxAnterior);
-        if (maxAnterior < Levels.PrimerNivel(Levels.Verano) || maxMapeado <= max) max = Mathf.Max(max, maxMapeado);
-        int actual = version == 1 ? Levels.IndiceDesdeCampanaAnterior(actualAnterior) : Levels.IndiceDesdeOrdenAnterior(actualAnterior);
-        actual = Mathf.Min(actual, max);
-        PlayerPrefs.SetInt(ClaveMax, max);
-        PlayerPrefs.SetInt(ClaveNivel, actual);
-        PlayerPrefs.SetInt(ClaveOrdenMundos, VersionCampana);
+            int max = 0;
+            for (int i = 0; i < hechos.Length - 1 && hechos[i]; i++) max = i + 1;
+            int maxMapeado = version == 1 ? Levels.IndiceDesdeCampanaAnterior(maxAnterior) : Levels.IndiceDesdeOrdenAnterior(maxAnterior);
+            if (maxAnterior < Levels.PrimerNivel(Levels.Verano) || maxMapeado <= max) max = Mathf.Max(max, maxMapeado);
+            int actual = version == 1 ? Levels.IndiceDesdeCampanaAnterior(actualAnterior) : Levels.IndiceDesdeOrdenAnterior(actualAnterior);
+            actual = Mathf.Min(actual, max);
+            PlayerPrefs.SetInt(ClaveMax, max);
+            PlayerPrefs.SetInt(ClaveNivel, actual);
+            PlayerPrefs.SetInt(ClaveOrdenMundos, VersionCampana);
+        }
+        // La versión anterior guardaba el atajo directamente en ClaveMax. Solo una
+        // cadena de victorias hasta el penúltimo nivel puede abrir 89 de forma normal.
+        if (!PlayerPrefs.HasKey(ClaveDesbloqueo))
+        {
+            int ultimo = Levels.Todos.Length - 1;
+            int progreso = ProgresoContiguo();
+            bool antiguo = PlayerPrefs.GetInt(ClaveMax, 0) == ultimo && progreso < ultimo;
+            if (antiguo) PlayerPrefs.SetInt(ClaveMax, progreso);
+            PlayerPrefs.SetInt(ClaveDesbloqueo, antiguo ? 1 : 0);
+        }
         PlayerPrefs.Save();
     }
 
-    // Atajo de pruebas: desbloquea el acceso, pero no marca niveles como completados.
-    public void DesbloquearTodos()
+    static bool Hecho(int i) { return i >= 0 && i < Levels.Todos.Length && PlayerPrefs.GetInt(ClaveHecho + i, 0) == 1; }
+
+    static int ProgresoContiguo()
     {
-        PlayerPrefs.SetInt(ClaveMax, Levels.Todos.Length - 1);
+        int max = 0;
+        while (max < Levels.Todos.Length - 1 && Hecho(max)) max++;
+        return max;
+    }
+
+    static void AvanzarProgreso()
+    {
+        int max = Mathf.Clamp(PlayerPrefs.GetInt(ClaveMax, 0), 0, Levels.Todos.Length - 1);
+        while (max < Levels.Todos.Length - 1 && Hecho(max)) max++;
+        PlayerPrefs.SetInt(ClaveMax, max);
+    }
+
+    public bool DesbloqueoActivo { get { return PlayerPrefs.GetInt(ClaveDesbloqueo, 0) == 1; } }
+
+    // El modo es reversible y no sustituye ni marca el progreso real de la campaña.
+    public bool AlternarDesbloqueo()
+    {
+        bool activo = !DesbloqueoActivo;
+        PlayerPrefs.SetInt(ClaveDesbloqueo, activo ? 1 : 0);
+        if (!activo)
+        {
+            AvanzarProgreso();
+            int guardado = Mathf.Clamp(PlayerPrefs.GetInt(ClaveNivel, 0), 0, Levels.Todos.Length - 1);
+            if (!NivelDesbloqueado(guardado)) PlayerPrefs.SetInt(ClaveNivel, NivelParaContinuar());
+        }
         PlayerPrefs.Save();
+        return activo;
+    }
+
+    // Compatibilidad con la llamada original del atajo.
+    public void DesbloquearTodos() { AlternarDesbloqueo(); }
+
+    public int NivelParaContinuar()
+    {
+        int ultimo = Levels.Todos.Length - 1;
+        int guardado = Mathf.Clamp(PlayerPrefs.GetInt(ClaveNivel, 0), 0, ultimo);
+        return NivelDesbloqueado(guardado) ? guardado : Mathf.Clamp(PlayerPrefs.GetInt(ClaveMax, 0), 0, ultimo);
     }
 
     public bool NivelDesbloqueado(int i)
     {
         if (i < 0 || i >= Levels.Todos.Length) return false;
-        int max = PlayerPrefs.GetInt(ClaveMax, 0);
+        if (DesbloqueoActivo) return true;
+        int max = Mathf.Clamp(PlayerPrefs.GetInt(ClaveMax, 0), 0, Levels.Todos.Length - 1);
         return i <= max || (NivelCompletado(i) && Levels.PrimerNivel(Levels.Todos[i].mundo) <= max);
     }
-    public bool NivelCompletado(int i) { return i >= 0 && i < Levels.Todos.Length && PlayerPrefs.GetInt(ClaveHecho + i, 0) == 1; }
+    public bool NivelCompletado(int i) { return Hecho(i); }
 }

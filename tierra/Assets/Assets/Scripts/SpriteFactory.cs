@@ -29,6 +29,10 @@ public static class SpriteFactory
     // Mundo de invierno
     public static Sprite Hielo, Copo, CespedInvierno, HierbaInvierno, CultivoInvierno;
     public static Sprite[] RocaInvierno, AdornosInvierno;
+    // Mundo extra: jardín crepuscular, con cristales en lugar de nieve
+    public static Sprite CespedExtra, HierbaExtra, CultivoExtra, HieloExtra, BrilloExtra, CristalExtra, FlorExtra;
+    public static Sprite[] RocaExtra, AdornosExtra;
+    public static Texture2D IcoSalir, IcoCandadoAbierto;
 
     static bool hecho;
 
@@ -79,6 +83,8 @@ public static class SpriteFactory
         IcoReiniciar = CrearIcoReiniciar();
         IcoNiveles = CrearIcoNiveles();
         IcoCandado = CrearIcoCandado();
+        IcoCandadoAbierto = CrearIcoCandado(true);
+        IcoSalir = CrearIcoSalir();
         IcoCheck = CrearIcoCheck();
         IcoFlecha = CrearIcoFlecha();
         IcoTierraMojada = CrearIcoTierraMojada();
@@ -118,6 +124,16 @@ public static class SpriteFactory
         CultivoInvierno = CrearCultivoInvierno();
         RocaInvierno = new[] { CrearRoca(0, false, true), CrearRoca(1, false, true) };
         AdornosInvierno = new[] { Copo, CrearCristal(), CrearFlor(C(0.7f, 0.88f, 1f)) };
+
+        CespedExtra = CrearCespedExtra();
+        HierbaExtra = CrearHierba(C(0.2f, 0.46f, 0.47f), C(0.42f, 0.79f, 0.66f));
+        CultivoExtra = CrearCultivoExtra();
+        HieloExtra = CrearHieloExtra();
+        BrilloExtra = CrearBrilloExtra();
+        CristalExtra = CrearCristalExtra();
+        FlorExtra = CrearFlor(C(0.78f, 0.51f, 0.96f));
+        RocaExtra = new[] { CrearRoca(0, false, false, true), CrearRoca(1, false, false, true) };
+        AdornosExtra = new[] { FlorExtra, CristalExtra, BrilloExtra };
     }
 
     static readonly Vector2 Centro = new Vector2(0.5f, 0.5f);
@@ -171,29 +187,29 @@ public static class SpriteFactory
         return L.CrearSprite(Centro, 32);
     }
 
-    static Sprite CrearRoca(int v, bool otono, bool invierno = false)
+    static Sprite CrearRoca(int v, bool otono, bool invierno = false, bool extra = false)
     {
         var L = new Lienzo(32, 32, E);
-        Color suelo = invierno ? C(0.55f, 0.7f, 0.8f) : C(0.45f, 0.42f, 0.37f);
+        Color suelo = extra ? C(0.29f, 0.22f, 0.37f) : (invierno ? C(0.55f, 0.7f, 0.8f) : C(0.45f, 0.42f, 0.37f));
         L.Rellenar((x, y) => Lienzo.Escalar(suelo, (0.85f + Lienzo.Ruido(x * 0.4f, y * 0.4f, 50 + v) * 0.25f) * Bisel(x, y)));
         if (v == 0)
         {
-            Piedra(L, 16f, 15.5f, 11.5f, 9.5f, 60, otono, invierno);
-            Piedra(L, 26.5f, 6f, 3.6f, 3f, 61, otono, invierno);
+            Piedra(L, 16f, 15.5f, 11.5f, 9.5f, 60, otono, invierno, extra);
+            Piedra(L, 26.5f, 6f, 3.6f, 3f, 61, otono, invierno, extra);
         }
         else
         {
-            Piedra(L, 12f, 18f, 9f, 8f, 62, otono, invierno);
-            Piedra(L, 22.5f, 10.5f, 7.5f, 6.5f, 63, otono, invierno);
-            Piedra(L, 7f, 6f, 3f, 2.5f, 64, otono, invierno);
+            Piedra(L, 12f, 18f, 9f, 8f, 62, otono, invierno, extra);
+            Piedra(L, 22.5f, 10.5f, 7.5f, 6.5f, 63, otono, invierno, extra);
+            Piedra(L, 7f, 6f, 3f, 2.5f, 64, otono, invierno, extra);
         }
         return L.CrearSprite(Centro, 32);
     }
 
-    static void Piedra(Lienzo L, float cx, float cy, float rx, float ry, int semilla, bool otono, bool invierno)
+    static void Piedra(Lienzo L, float cx, float cy, float rx, float ry, int semilla, bool otono, bool invierno, bool extra)
     {
         L.Forma((x, y) => Lienzo.Elipse(x, y, cx + 1.3f, cy - 2.2f, rx, ry * 0.8f), C(0, 0, 0, 0.35f));
-        Color roca = C(0.62f, 0.62f, 0.66f);
+        Color roca = extra ? C(0.58f, 0.44f, 0.73f) : C(0.62f, 0.62f, 0.66f);
         Vector3 luz = new Vector3(-0.5f, 0.65f, 0.6f).normalized;
         L.FormaSombreada((x, y) => Lienzo.Elipse(x, y, cx, cy, rx, ry), (x, y) =>
         {
@@ -218,7 +234,13 @@ public static class SpriteFactory
             L.Forma((x, y) => Lienzo.Segmento(x, y, cx + rx * 0.25f, cy - ry * 0.15f, cx + rx * 0.5f, cy - ry * 0.55f, 0.4f),
                 C(0.25f, 0.25f, 0.28f, 0.6f));
             if (invierno) return;
-            // musgo en el borde superior izquierdo
+            if (extra)
+            {
+                var veta = new[] { new Vector2(cx - rx * 0.45f, cy + ry * 0.45f), new Vector2(cx - rx * 0.15f, cy + ry * 0.75f), new Vector2(cx + rx * 0.2f, cy + ry * 0.15f), new Vector2(cx - rx * 0.05f, cy - ry * 0.1f) };
+                L.Forma((x, y) => Lienzo.Poligono(x, y, veta), C(0.81f, 0.61f, 0.96f, 0.8f));
+                L.Forma((x, y) => Lienzo.Segmento(x, y, cx - rx * 0.15f, cy + ry * 0.68f, cx - rx * 0.05f, cy - ry * 0.02f, 0.45f), C(1f, 0.83f, 0.52f, 0.9f));
+            }
+            // musgo o pequeños destellos en el borde superior izquierdo
             var rnd = new System.Random(semilla);
             for (int i = 0; i < 4; i++)
             {
@@ -227,7 +249,7 @@ public static class SpriteFactory
                 float my = cy + Mathf.Sin(ang) * ry * 0.85f;
                 float mr = 0.8f + R(rnd) * 0.9f;
                 L.Forma((x, y) => Mathf.Max(Lienzo.Circulo(x, y, mx, my, mr), Lienzo.Elipse(x, y, cx, cy, rx, ry)),
-                    otono ? C(0.85f, 0.5f, 0.18f, 0.9f) : C(0.36f, 0.56f, 0.26f, 0.9f));
+                    extra ? C(0.39f, 0.8f, 0.67f, 0.9f) : (otono ? C(0.85f, 0.5f, 0.18f, 0.9f) : C(0.36f, 0.56f, 0.26f, 0.9f)));
             }
         }
     }
@@ -570,10 +592,23 @@ public static class SpriteFactory
         return L.Textura();
     }
 
-    static Texture2D CrearIcoCandado()
+    static Texture2D CrearIcoCandado(bool abierto = false)
     {
         var L = new Lienzo(64, 64, 1);
-        L.Forma((x, y) => Mathf.Min(Lienzo.Caja(x, y, 32, 22, 14, 12, 3), Lienzo.Arco(x, y, 32, 34, 9.5f, 5f, 0f, 180f)), Color.white);
+        L.Forma((x, y) => Lienzo.Caja(x, y, 32, 22, 14, 12, 3), Color.white);
+        if (abierto)
+            L.Forma((x, y) => Lienzo.Arco(x, y, 35, 34, 9.5f, 5f, 0f, 145f), Color.white);
+        else
+            L.Forma((x, y) => Lienzo.Arco(x, y, 32, 34, 9.5f, 5f, 0f, 180f), Color.white);
+        return L.Textura();
+    }
+
+    static Texture2D CrearIcoSalir()
+    {
+        var L = new Lienzo(64, 64, 1);
+        L.Forma((x, y) => Mathf.Min(Lienzo.Segmento(x, y, 34, 32, 57, 32, 3.5f),
+            Mathf.Min(Lienzo.Segmento(x, y, 46, 44, 57, 32, 3.5f), Lienzo.Segmento(x, y, 46, 20, 57, 32, 3.5f))), Color.white);
+        L.Forma((x, y) => Lienzo.Arco(x, y, 29, 32, 21, 5f, 55f, 305f), Color.white);
         return L.Textura();
     }
 
@@ -901,6 +936,90 @@ public static class SpriteFactory
         }
         L.Forma((x, y) => Lienzo.Circulo(x, y, 16f, 37f, 1.5f), Color.white);
         return L.CrearSprite(PivoteCultivo, 32);
+    }
+
+    // =====================================================================
+    // Mundo extra: jardín crepuscular
+    // =====================================================================
+    static Sprite CrearCespedExtra()
+    {
+        var L = new Lienzo(128, 128, 1);
+        L.Rellenar((x, y) =>
+        {
+            float n = Lienzo.Ruido(x / 16f, y / 16f, 173, 8) * 0.65f + Lienzo.Ruido(x / 8f, y / 8f, 174, 16) * 0.35f;
+            return Color.Lerp(C(0.23f, 0.17f, 0.33f), C(0.36f, 0.29f, 0.48f), n);
+        });
+        var rnd = new System.Random(175);
+        for (int i = 0; i < 125; i++)
+        {
+            float px = 4f + R(rnd) * 120f, py = 4f + R(rnd) * 120f;
+            float dx = (R(rnd) - 0.5f) * 2.5f, dy = 2f + R(rnd) * 3f;
+            Color c = i % 3 == 0 ? C(0.42f, 0.64f, 0.58f, 0.65f) : (i % 3 == 1 ? C(0.57f, 0.4f, 0.72f, 0.65f) : C(0.29f, 0.24f, 0.42f));
+            L.Forma((x, y) => Lienzo.Segmento(x, y, px, py, px + dx, py + dy, 0.55f), c);
+            if (i % 5 == 0) L.Forma((x, y) => Lienzo.Circulo(x, y, px + dx, py + dy, 0.75f), C(0.97f, 0.78f, 0.43f, 0.65f));
+        }
+        return L.CrearSprite(Centro, 32, default(Vector4), true);
+    }
+
+    static Sprite CrearBrilloExtra()
+    {
+        var L = new Lienzo(16, 16, E);
+        L.Forma((x, y) => Mathf.Min(Lienzo.Elipse(x, y, 8, 8, 7f, 1.4f), Lienzo.Elipse(x, y, 8, 8, 1.4f, 7f)), C(1f, 1f, 1f, 0.9f));
+        L.Forma((x, y) => Lienzo.Circulo(x, y, 8, 8, 2.1f), Color.white);
+        L.Forma((x, y) => Lienzo.Circulo(x, y, 8, 8, 0.8f), C(1f, 0.96f, 0.82f));
+        return L.CrearSprite(Centro, 16);
+    }
+
+    static Sprite CrearCristalExtra()
+    {
+        var L = new Lienzo(16, 16, E);
+        var forma = new[] { new Vector2(8, 15), new Vector2(12, 8), new Vector2(8, 1), new Vector2(4, 8) };
+        var izquierda = new[] { new Vector2(8, 15), new Vector2(8, 8), new Vector2(4, 8) };
+        var derecha = new[] { new Vector2(8, 8), new Vector2(12, 8), new Vector2(8, 1) };
+        L.Forma((x, y) => Lienzo.Poligono(x, y, forma) - 0.65f, C(0.22f, 0.16f, 0.34f));
+        L.Forma((x, y) => Lienzo.Poligono(x, y, forma), C(0.68f, 0.48f, 0.91f));
+        L.Forma((x, y) => Lienzo.Poligono(x, y, izquierda), C(0.88f, 0.72f, 1f));
+        L.Forma((x, y) => Lienzo.Poligono(x, y, derecha), C(0.46f, 0.82f, 0.73f));
+        L.Forma((x, y) => Lienzo.Segmento(x, y, 8, 14, 8, 2, 0.4f), C(1f, 0.86f, 0.56f));
+        return L.CrearSprite(Centro, 16);
+    }
+
+    static Sprite CrearCultivoExtra()
+    {
+        var L = BaseCultivo();
+        L.Forma((x, y) => Lienzo.Segmento(x, y, 16, 3.5f, 16, 29, 1.25f), C(0.28f, 0.7f, 0.55f));
+        HojaEn(L, 10f, 12f, 6.2f, 2.8f, 32f, C(0.32f, 0.66f, 0.55f));
+        HojaEn(L, 22f, 17f, 6.3f, 2.8f, -30f, C(0.25f, 0.56f, 0.5f));
+        for (int i = 0; i < 7; i++)
+        {
+            float a = i * 360f / 7f, rad = a * Mathf.Deg2Rad;
+            float px = 16f + Mathf.Cos(rad) * 6.3f, py = 29f + Mathf.Sin(rad) * 6.3f;
+            L.Forma((x, y) => Lienzo.Elipse(x, y, px, py, 4.1f, 2.45f, a), i % 2 == 0 ? C(0.76f, 0.48f, 0.94f) : C(0.91f, 0.66f, 1f));
+        }
+        L.Forma((x, y) => Lienzo.Circulo(x, y, 16, 29, 4.6f), C(0.45f, 0.26f, 0.61f));
+        L.Forma((x, y) => Lienzo.Circulo(x, y, 16, 29, 3.1f), C(1f, 0.8f, 0.34f));
+        L.Forma((x, y) => Lienzo.Circulo(x, y, 15.2f, 30, 0.75f), C(1f, 0.97f, 0.7f));
+        L.Forma((x, y) => Mathf.Min(Lienzo.Elipse(x, y, 25, 36, 3.2f, 0.65f), Lienzo.Elipse(x, y, 25, 36, 0.65f, 3.2f)), C(1f, 0.86f, 0.52f));
+        return L.CrearSprite(PivoteCultivo, 32);
+    }
+
+    static Sprite CrearHieloExtra()
+    {
+        var L = new Lienzo(32, 32, E);
+        var borde = new[] { new Vector2(8, 3), new Vector2(23, 3), new Vector2(29, 10), new Vector2(28, 23), new Vector2(21, 29), new Vector2(9, 28), new Vector2(3, 21), new Vector2(3, 10) };
+        var izquierda = new[] { new Vector2(8, 3), new Vector2(3, 10), new Vector2(3, 21), new Vector2(9, 28), new Vector2(12, 20), new Vector2(12, 10) };
+        var derecha = new[] { new Vector2(23, 3), new Vector2(29, 10), new Vector2(28, 23), new Vector2(21, 29), new Vector2(20, 19), new Vector2(21, 10) };
+        L.Forma((x, y) => Lienzo.Poligono(x, y, borde) - 0.8f, C(0.19f, 0.13f, 0.32f));
+        L.FormaSombreada((x, y) => Lienzo.Poligono(x, y, borde), (x, y) => Color.Lerp(C(0.46f, 0.34f, 0.72f), C(0.42f, 0.76f, 0.74f), y / 32f));
+        L.Forma((x, y) => Lienzo.Poligono(x, y, izquierda), C(0.77f, 0.61f, 0.95f, 0.75f));
+        L.Forma((x, y) => Lienzo.Poligono(x, y, derecha), C(0.62f, 0.94f, 0.82f, 0.65f));
+        L.Forma((x, y) => Lienzo.Segmento(x, y, 4, 21, 9, 27, 0.6f), C(1f, 0.87f, 0.57f));
+        L.Forma((x, y) => Lienzo.Segmento(x, y, 24, 6, 28, 11, 0.55f), C(1f, 0.87f, 0.57f));
+        L.Forma((x, y) => Lienzo.Caja(x, y, 16, 13.5f, 5.1f, 4.1f, 1.3f), C(0.24f, 0.17f, 0.4f));
+        L.Forma((x, y) => Lienzo.Arco(x, y, 16, 17, 3.6f, 1.7f, 0f, 180f), C(0.24f, 0.17f, 0.4f));
+        L.Forma((x, y) => Lienzo.Caja(x, y, 16, 13.5f, 3.4f, 2.5f, 0.7f), C(1f, 0.83f, 0.5f));
+        L.Forma((x, y) => Lienzo.Circulo(x, y, 16, 13.8f, 0.6f), C(0.37f, 0.24f, 0.52f));
+        return L.CrearSprite(Centro, 32);
     }
 
     // =====================================================================

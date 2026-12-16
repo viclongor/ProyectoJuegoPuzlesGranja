@@ -364,7 +364,7 @@ public partial class Interfaz
     void DibujarVideo(Guion g, float vw, float vh, float tv)
     {
         // fondo de césped
-        Tex(new Rect(0, 0, vw, vh), Texture2D.whiteTexture, g.extra ? new Color(0.52f, 0.48f, 0.72f)
+        Tex(new Rect(0, 0, vw, vh), Texture2D.whiteTexture, g.extra ? new Color(0.25f, 0.18f, 0.36f)
             : (g.invierno ? new Color(0.58f, 0.78f, 0.9f)
             : (g.verano ? new Color(0.73f, 0.54f, 0.25f) : (g.otono ? new Color(0.6f, 0.42f, 0.2f) : new Color(0.36f, 0.58f, 0.28f)))));
 
@@ -376,7 +376,7 @@ public partial class Interfaz
         // marco de madera
         Caja(new Rect(vBx - vTs * 0.2f, vBy - vTs * 0.2f, g.W * vTs + vTs * 0.4f, g.H * vTs + vTs * 0.4f), new Color(0.5f, 0.34f, 0.2f));
 
-        Sprite[] rocas = g.invierno ? SpriteFactory.RocaInvierno : (g.otono || g.verano ? SpriteFactory.RocaOtono : SpriteFactory.Roca);
+        Sprite[] rocas = g.extra ? SpriteFactory.RocaExtra : (g.invierno ? SpriteFactory.RocaInvierno : (g.otono || g.verano ? SpriteFactory.RocaOtono : SpriteFactory.Roca));
 
         // suelo
         for (int x = 0; x < g.W; x++)
@@ -470,7 +470,7 @@ public partial class Interfaz
         float k = (tv - tap - 0.34f) / 0.3f;
         if (k < 0f) return;
         int f = Mathf.Clamp((int)((tv * 3.5f) % 4f), 0, 3);
-        Sprite agua = g.invierno ? SpriteFactory.Hielo : SpriteFactory.Agua[f];
+        Sprite agua = g.extra ? SpriteFactory.HieloExtra : (g.invierno ? SpriteFactory.Hielo : SpriteFactory.Agua[f]);
         Tex(Escalar(CeldaVideo(g, p.x, p.y), Ease.OutBack(k)), agua.texture, Color.white);
     }
 
@@ -479,7 +479,7 @@ public partial class Interfaz
         float k = (tv - tap - 0.34f) / 0.75f;
         if (k < 0f || k >= 1f) return;
         float lado = Mathf.Lerp(0.6f, 2f * GameManager.RadioAgua + 1f, Ease.OutCubic(k)) * 1.06f;
-        Tex(Escalar(CeldaVideo(g, p.x, p.y), lado), SpriteFactory.Marco.texture, new Color(0.6f, 0.9f, 1f, 0.95f * (1f - k)));
+        Tex(Escalar(CeldaVideo(g, p.x, p.y), lado), SpriteFactory.Marco.texture, g.extra ? new Color(0.77f, 0.62f, 1f, 0.95f * (1f - k)) : new Color(0.6f, 0.9f, 1f, 0.95f * (1f - k)));
     }
 
     void DibujarCultivoVideo(Guion g, int x, int y, float tv)
@@ -492,7 +492,7 @@ public partial class Interfaz
         else if (e < 0.24f) { tex = SpriteFactory.Joven.texture; k = Ease.OutCubic((e - 0.12f) / 0.12f); }
         else
         {
-            tex = (g.invierno ? SpriteFactory.CultivoInvierno : (g.verano ? SpriteFactory.Girasol : (g.otono ? SpriteFactory.Calabaza : SpriteFactory.Maduro))).texture;
+            tex = (g.extra ? SpriteFactory.CultivoExtra : (g.invierno ? SpriteFactory.CultivoInvierno : (g.verano ? SpriteFactory.Girasol : (g.otono ? SpriteFactory.Calabaza : SpriteFactory.Maduro)))).texture;
             k = Ease.OutBack((e - 0.24f) / 0.32f);
         }
         float sx = Mathf.LerpUnclamped(1.25f, 1f, k);
@@ -549,7 +549,7 @@ public partial class Interfaz
                 Vector2 d = new Vector2(Mathf.Cos(ang) * 0.9f, -Mathf.Sin(ang) * 1.6f + 3.5f * k) * vTs * k;
                 float gs = vTs * 0.18f * (1f - k * 0.5f);
                 Tex(new Rect(centro.x + d.x - gs / 2f, centro.y + d.y - gs / 2f, gs, gs), SpriteFactory.Gota.texture,
-                    new Color(0.55f, 0.82f, 1f, 1f - k));
+                    g.extra ? new Color(0.64f, 0.9f, 0.8f, 1f - k) : new Color(0.55f, 0.82f, 1f, 1f - k));
             }
         }
     }
@@ -627,7 +627,7 @@ public partial class Interfaz
         if (e < 0f) return;
 
         Color[] paleta = g.extra
-            ? new[] { new Color(0.8f, 0.7f, 1f), new Color(0.6f, 0.86f, 1f), new Color(1f, 0.82f, 0.4f), Color.white }
+            ? new[] { new Color(0.8f, 0.7f, 1f), new Color(0.6f, 0.9f, 0.77f), new Color(1f, 0.82f, 0.4f), new Color(0.94f, 0.78f, 0.97f) }
             : (g.invierno ? new[] { new Color(0.5f, 0.85f, 1f), new Color(0.3f, 0.65f, 0.9f), new Color(0.8f, 0.95f, 1f), Color.white }
             : (g.verano ? new[] { new Color(1f, 0.82f, 0.22f), new Color(1f, 0.65f, 0.2f), new Color(0.4f, 0.78f, 1f), Color.white }
             : (g.otono ? new[] { new Color(0.93f, 0.52f, 0.15f), new Color(0.82f, 0.26f, 0.14f), new Color(0.96f, 0.77f, 0.25f), Color.white }

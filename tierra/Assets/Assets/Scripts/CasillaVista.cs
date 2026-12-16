@@ -131,10 +131,10 @@ public class CasillaVista : MonoBehaviour
 
     void MostrarAgua()
     {
-        aguaVisible = !Tema.Invierno;
+        aguaVisible = !Tema.CubosCongelados;
         coverT.localPosition = Vector3.zero;
         coverR.sortingOrder = OrdenAgua;
-        coverR.sprite = Tema.Invierno ? SpriteFactory.Hielo : SpriteFactory.Agua[0];
+        coverR.sprite = Tema.CubosCongelados ? Tema.AguaCongelada : SpriteFactory.Agua[0];
     }
 
     void MostrarCultivo(Sprite s)
@@ -275,7 +275,7 @@ public class CasillaVista : MonoBehaviour
         coverT.localScale = Vector3.zero;
         if (Fx.I != null)
         {
-            if (Tema.Invierno) Fx.I.Congelar(transform.position);
+            if (Tema.CubosCongelados) Fx.I.Congelar(transform.position);
             else Fx.I.Salpicadura(transform.position);
         }
         Vector3 salida = fin + new Vector3(0.6f, 0.9f, 0f);
@@ -423,7 +423,7 @@ public class CasillaVista : MonoBehaviour
             if (Mostrada == Cobertura.Cultivo) Fx.I.Chispas(transform.position + Vector3.up * 0.3f, 2, new Color(1f, 0.9f, 0.4f));
             else if (Mostrada == Cobertura.Agua)
             {
-                if (Tema.Invierno) Fx.I.Congelar(transform.position);
+                if (Tema.CubosCongelados) Fx.I.Congelar(transform.position);
                 else Fx.I.Salpicadura(transform.position, 5);
             }
         }
