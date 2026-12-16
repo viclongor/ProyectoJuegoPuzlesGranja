@@ -439,15 +439,16 @@ def ajustes_estaticos(scripts):
 def contenido(path):
     try:
         return path.read_text(errors="replace")
-    except FileNotFoundError:
+    except (FileNotFoundError, PermissionError):
         return ""
 
 
 def ejecutable(build, timeout, logs):
     build = build.resolve()
-    juego = next((build / nombre for nombre in ("lhorta.x86_64", "lhorta", "tierra.x86_64", "tierra") if (build / nombre).is_file()), None)
+    nombres = ("lhorta.exe", "tierra.exe", "lhorta.x86_64", "lhorta", "tierra.x86_64", "tierra") if os.name == "nt" else ("lhorta.x86_64", "lhorta", "tierra.x86_64", "tierra", "lhorta.exe", "tierra.exe")
+    juego = next((build / nombre for nombre in nombres if (build / nombre).is_file()), None)
     if juego is None:
-        raise RuntimeError(f"No se encontró lhorta.x86_64 en {build}")
+        raise RuntimeError(f"No se encontró lhorta.x86_64 o lhorta.exe en {build}")
     logs = (logs or Path(tempfile.mkdtemp(prefix="lhorta-verano-test-"))).resolve()
     logs.mkdir(parents=True, exist_ok=True)
     log, salida = logs / "verano.log", logs / "verano.stdout.log"
@@ -497,7 +498,7 @@ def ejecutable(build, timeout, logs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--player", type=Path, help="Directorio con lhorta.x86_64; ejecuta también la prueba en Unity")
+    parser.add_argument("--player", type=Path, help="Directorio con lhorta.x86_64 o lhorta.exe; ejecuta también la prueba en Unity")
     parser.add_argument("--solo-unity", action="store_true", help="Omite la comprobación estática si ya se ejecutó por separado")
     parser.add_argument("--timeout", type=int, default=240)
     parser.add_argument("--logs", type=Path, help="Directorio opcional para el log del ejecutable")

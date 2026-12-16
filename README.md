@@ -19,7 +19,7 @@ Cada mundo se desbloquea al completar los niveles del anterior. Los diez niveles
 - Hay una pista distinta para **Primavera, Verano, Otoño, Invierno, Extra y Supervivencia online**, además de otra para el menú. La música y los efectos se sintetizan en el juego: no requieren archivos adicionales, Internet ni licencias externas. Los efectos cubren botones, cubos, recoger agua, errores, victoria, deshacer, reiniciar y las rondas online.
 - Abre **Ajustes** desde el menú principal, la barra inferior durante una partida o las pantallas de LAN; en ordenador también puedes usar **Esc**. Puedes cambiar el volumen general, de la música y de los efectos por separado; al poner uno a cero se silencia inmediatamente su canal.
 - Idiomas disponibles: **Español** (predeterminado), **Català** e **English**. El cambio es inmediato y abarca menú, selector, tutoriales, mensajes y modo online; los nombres de jugadores se conservan tal como los escriben.
-- En Linux puedes elegir una resolución disponible y alternar pantalla completa/ventana. En Android se muestra la resolución nativa y puedes elegir una escala de renderizado del **50 %, 75 % o 100 %** para ahorrar batería. Las preferencias se guardan automáticamente y **Restablecer** vuelve a los valores iniciales sin borrar el progreso. El identificador Android se mantiene para conservar la instalación y los guardados; en Linux se importan las preferencias de la versión anterior al cambiar el nombre.
+- En Windows y Linux puedes elegir una resolución disponible y alternar pantalla completa/ventana. En Android se muestra la resolución nativa y puedes elegir una escala de renderizado del **50 %, 75 % o 100 %** para ahorrar batería. Las preferencias se guardan automáticamente y **Restablecer** vuelve a los valores iniciales sin borrar el progreso. El identificador Android se mantiene para conservar la instalación y los guardados; en Linux se importan las preferencias de la versión anterior al cambiar el nombre.
 
 ## Ejecutable para Linux (x86_64)
 
@@ -78,6 +78,23 @@ Para usar el workflow, configura los secretos de Actions en el repositorio (no l
 - Licencia Pro/Plus: `UNITY_SERIAL`, `UNITY_EMAIL` y `UNITY_PASSWORD`.
 
 Si la compilación termina correctamente, descarga el artefacto `lhorta-linux-x86_64` desde la ejecución de Actions. GitHub lo descarga como ZIP; extráelo para obtener el `.tar.gz` y el `.sha256`. Puedes verificar la suma con `sha256sum -c lhorta-linux-x86_64.tar.gz.sha256` antes de extraer el juego.
+
+## Ejecutable para Windows (x86_64)
+
+El paquete `lhorta-windows-x86_64.zip` contiene `lhorta.exe`, `UnityPlayer.dll`, `lhorta_Data` y el runtime de Unity. Está pensado para **Windows 10/11 de 64 bits en Intel/AMD (x86_64)**; no es para Windows ARM ni para Windows de 32 bits. No requiere instalar Unity. Para jugar:
+
+1. Descarga el artefacto `lhorta-windows-x86_64` desde [Ejecutable Windows](.github/workflows/windows.yml) en GitHub Actions y extrae el ZIP que devuelve GitHub para obtener el ZIP del juego y su suma SHA-256.
+2. Extrae `lhorta-windows-x86_64.zip` completo y abre `lhorta.exe` dentro de la carpeta `lhorta-windows-x86_64`. No copies solo el ejecutable: necesita los archivos que lo acompañan.
+3. Si Windows SmartScreen advierte que no reconoce el editor, puedes revisar el archivo y elegir **Más información → Ejecutar de todas formas** solo si lo descargaste de este repositorio. El ejecutable no está firmado con un certificado comercial.
+
+Para comprobar la suma en PowerShell, ejecuta `Get-FileHash .\lhorta-windows-x86_64.zip -Algorithm SHA256` y compara el resultado con `lhorta-windows-x86_64.zip.sha256`.
+
+### Compilar para Windows
+
+1. Instala Python 3 y Unity **6000.6.9f1** con **Windows Build Support** (incluido para el editor de Windows; si compilas desde Linux, instala el módulo para Windows).
+2. Desde la raíz del repositorio, ejecuta `python scripts/build-windows.py` en Windows, o `python3 scripts/build-windows.py` en Linux. Si Unity no está en una ruta estándar, define `UNITY_EDITOR` con la ruta al editor (`Unity.exe` en Windows, `Unity` en Linux).
+
+El resultado es `dist/lhorta-windows-x86_64.zip` y `dist/lhorta-windows-x86_64.zip.sha256`. Si ya tienes una compilación, puedes validarla y empaquetarla sin Unity con `python scripts/build-windows.py --package-only build/StandaloneWindows64`. El workflow [Ejecutable Windows](.github/workflows/windows.yml) usa los mismos secretos de Unity que Linux, publica el paquete y prueba los 90 niveles y los ajustes en un runner de Windows; también se puede lanzar manualmente desde **Actions → Ejecutable Windows → Run workflow** cuando el workflow esté en la rama predeterminada.
 
 ## APK para Android (ARM64)
 
