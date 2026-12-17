@@ -101,7 +101,7 @@ public partial class Interfaz
             Rect b = new Rect(r.x + i * (bw + gap), y, bw, bh);
             var idioma = (Idioma)i;
             if (Boton(b, Ajustes.Idioma == idioma ? Amarillo : MenuSuave, null, null, MarronTexto)) Ajustes.CambiarIdioma(idioma);
-            Texto(b, i == 0 ? "Español" : (i == 1 ? "Català" : "English"), Mathf.Max(u * 0.25f, 11f), MarronTexto, TextAnchor.MiddleCenter, true, false);
+            Texto(b, i == 0 ? "Español" : (i == 1 ? "Valencià" : "English"), Mathf.Max(u * 0.25f, 11f), MarronTexto, TextAnchor.MiddleCenter, true, false);
         }
     }
 

@@ -18,7 +18,7 @@ Cada mundo se desbloquea al completar los niveles del anterior. Los diez niveles
 
 - Hay una pista distinta para **Primavera, Verano, Otoño, Invierno, Extra y Supervivencia online**, además de otra para el menú. La música y los efectos se sintetizan en el juego: no requieren archivos adicionales, Internet ni licencias externas. Los efectos cubren botones, cubos, recoger agua, errores, victoria, deshacer, reiniciar y las rondas online.
 - Abre **Ajustes** desde el menú principal, la barra inferior durante una partida o las pantallas de LAN; en ordenador también puedes usar **Esc**. Puedes cambiar el volumen general, de la música y de los efectos por separado; al poner uno a cero se silencia inmediatamente su canal.
-- Idiomas disponibles: **Español** (predeterminado), **Català** e **English**. El cambio es inmediato y abarca menú, selector, tutoriales, mensajes y modo online; los nombres de jugadores se conservan tal como los escriben.
+- Idiomas disponibles: **Español** (predeterminado), **Valencià** e **English**. El cambio es inmediato y abarca menú, selector, tutoriales, mensajes y modo online; los nombres de jugadores se conservan tal como los escriben.
 - En Windows y Linux puedes elegir una resolución disponible y alternar pantalla completa/ventana. En Android se muestra la resolución nativa y puedes elegir una escala de renderizado del **50 %, 75 % o 100 %** para ahorrar batería. Las preferencias se guardan automáticamente y **Restablecer** vuelve a los valores iniciales sin borrar el progreso. El identificador Android se mantiene para conservar la instalación y los guardados; en Linux se importan las preferencias de la versión anterior al cambiar el nombre.
 
 ## Ejecutable para Linux (x86_64)

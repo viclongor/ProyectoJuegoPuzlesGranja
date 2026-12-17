@@ -397,18 +397,22 @@ def ajustes_estaticos(scripts):
     entradas = re.findall(patron, textos, re.M)
     claves = {entrada[0]: [json.loads(x) for x in entrada[1:]] for entrada in entradas}
     comprobar(len(claves) == len(entradas) and len(claves) >= 140, "el diccionario no tiene claves duplicadas y contiene todos los textos")
-    comprobar(all(len(v) == 3 and all(x.strip() for x in v) for v in claves.values()), "cada texto tiene español, catalán e inglés")
+    comprobar(all(len(v) == 3 and all(x.strip() for x in v) for v in claves.values()), "cada texto tiene español, valenciano e inglés")
     for clave, valores in claves.items():
         comprobar(len(set(tuple(re.findall(r'\{\d+\}', valor)) for valor in valores)) == 1, f"los marcadores de {clave} coinciden en los tres idiomas")
     for codigo in (menu, interfaz, panel, gm, sup, tutorial):
         for clave in set(re.findall(r'"((?:menu|common|hint|msg|win|selector|tutorial|online|settings)\.[A-Za-z0-9]+)"', codigo)):
             comprobar(clave in claves, f"falta traducción de {clave}")
-    for nombre in ('nivelesCa', 'nivelesEn'):
+    for nombre in ('nivelesVa', 'nivelesEn'):
         bloque = re.search(r'static readonly string\[\] ' + nombre + r' =\s*\{(.*?)\};', textos, re.S)
         comprobar(bloque is not None, f"falta {nombre}")
         nombres = [json.loads(x) for x in re.findall(r'"(?:\\.|[^"\\])*"', bloque.group(1))]
         comprobar(len(nombres) == 90 and len(set(nombres)) == 90 and all(nombres), f"{nombre} debe traducir los 90 niveles")
     comprobar(claves['menu.play'] == ['Jugar', 'Jugar', 'Play'] and claves['menu.settings'] == ['Ajustes', 'Configuració', 'Settings'], "menú traducido")
+    comprobar('"Valencià"' in panel and '"Català"' not in panel, "selector de valenciano")
+    comprobar('Espanol = 0, Valenciano = 1, Ingles = 2' in textos and 'Idioma.Valenciano' in ajustes, "el idioma guardado anteriormente conserva su posición")
+    comprobar('poal' in claves['hint.first'][1] and 'este poal' in claves['msg.frozen'][1] and 'eixa terra' in claves['tutorial.autumn.3'][1] and 'haja' in claves['online.portBusy'][1], "vocabulario valenciano en pistas, tutorial y LAN")
+    comprobar(all(not re.search(r'\bcubs?\b', v[1]) for v in claves.values()), "los recipientes se llaman poals en valenciano")
     comprobar(claves['online.allSolved'] == ['¡Todos lo han resuelto a tiempo!', 'Tots ho han resolt a temps!', 'Everyone solved it in time!'], "resultados online traducidos")
     comprobar('NombreJuego = "L\'horta"' in textos and menu.count('Textos.NombreJuego') == 2, "marca exacta en el menú y los textos")
     proyecto = (scripts.parents[2] / 'ProjectSettings' / 'ProjectSettings.asset').read_text()

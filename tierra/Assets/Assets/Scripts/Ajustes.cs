@@ -111,7 +111,7 @@ public static class Ajustes
 
     static Idioma IdiomaValido(int valor)
     {
-        return valor == (int)Idioma.Catalan ? Idioma.Catalan : (valor == (int)Idioma.Ingles ? Idioma.Ingles : Idioma.Espanol);
+        return valor == (int)Idioma.Valenciano ? Idioma.Valenciano : (valor == (int)Idioma.Ingles ? Idioma.Ingles : Idioma.Espanol);
     }
 
     static void PrepararResoluciones()
