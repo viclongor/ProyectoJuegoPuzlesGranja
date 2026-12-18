@@ -205,37 +205,53 @@ public partial class Interfaz
         GUI.matrix = prev;
     }
 
+    Texture2D logoHorta;
+    bool logoHortaCargado;
+
     void DibujarHeroMenu(Rect r, bool horizontal)
     {
+        if (!logoHortaCargado)
+        {
+            logoHorta = Resources.Load<Texture2D>("LogoHorta");
+            logoHortaCargado = true;
+        }
         float margen = u * 0.3f;
         if (horizontal)
         {
-            Texto(new Rect(r.x + margen, r.y + u * 0.35f, r.width - 2f * margen, u * 0.3f), Textos.T("menu.kicker"), u * 0.22f, MenuDorado, TextAnchor.MiddleCenter, true, false);
-            Texto(new Rect(r.x + margen, r.y + u * 0.8f, r.width - 2f * margen, u * 1.45f), Textos.NombreJuego, u * 0.66f, MenuClaro);
-            Texto(new Rect(r.x + margen, r.y + u * 2.3f, r.width - 2f * margen, u * 0.65f), Textos.T("menu.tagline"), u * 0.29f, MenuSuave, TextAnchor.MiddleCenter, false, false);
-            DibujarCultivosMenu(r.center.x, r.y + u * 4.55f, u * 1.3f, u * 1.35f);
+            Texto(new Rect(r.x + margen, r.y + u * 0.38f, r.width - 2f * margen, u * 0.3f), Textos.T("menu.kicker"), u * 0.22f, MenuDorado, TextAnchor.MiddleCenter, true, false);
+            DibujarNombreLogo(new Rect(r.x + margen, r.y + u * 0.8f, r.width - 2f * margen, u * 0.85f), u * 0.76f, TextAnchor.MiddleCenter);
+            Texto(new Rect(r.x + margen, r.y + u * 1.72f, r.width - 2f * margen, u * 0.7f), Textos.T("menu.tagline"), u * 0.27f, MenuSuave, TextAnchor.MiddleCenter, false, false);
+            float tam = Mathf.Min(r.width - 2f * margen, u * 3.4f);
+            DibujarEmblema(new Rect(r.center.x - tam / 2f, r.y + u * 2.8f, tam, tam));
             Texto(new Rect(r.x + margen, r.yMax - u * 0.85f, r.width - 2f * margen, u * 0.4f), Textos.T("menu.stats"), u * 0.26f, MenuDorado, TextAnchor.MiddleCenter, true, false);
         }
         else
         {
-            Texto(new Rect(r.x + margen, r.y + u * 0.17f, r.width - 2f * margen, u * 0.65f), Textos.NombreJuego, u * 0.57f, MenuClaro);
-            Texto(new Rect(r.x + margen, r.y + u * 0.8f, r.width - 2f * margen, u * 0.36f), Textos.T("menu.tagline"), u * 0.25f, MenuSuave, TextAnchor.MiddleCenter, false, false);
-            DibujarCultivosMenu(r.center.x, r.y + u * 1.93f, u * 0.72f, u * 0.95f);
+            float tam = Mathf.Min(u * 1.7f, r.height - u * 0.4f);
+            DibujarEmblema(new Rect(r.x + u * 0.25f, r.center.y - tam / 2f, tam, tam));
+            float x = r.x + u * 0.35f + tam, ancho = Mathf.Max(1f, r.xMax - margen - x);
+            DibujarNombreLogo(new Rect(x, r.y + u * 0.38f, ancho, u * 0.72f), u * 0.64f, TextAnchor.MiddleLeft);
+            Texto(new Rect(x, r.y + u * 1.1f, ancho, u * 0.7f), Textos.T("menu.tagline"), u * 0.25f, MenuSuave, TextAnchor.MiddleLeft, false, false);
         }
-        Icono(new Rect(r.x + u * 0.18f, r.y + u * 0.18f, u * 0.22f, u * 0.22f), SpriteFactory.IcoChispa, MenuDorado);
-        Icono(new Rect(r.xMax - u * 0.4f, r.yMax - u * 0.4f, u * 0.22f, u * 0.22f), SpriteFactory.IcoChispa, MenuDorado);
     }
 
-    void DibujarCultivosMenu(float centro, float baseY, float tam, float distancia)
+    void DibujarEmblema(Rect r)
     {
-        for (int i = 0; i < 3; i++)
-        {
-            float salto = Mathf.Abs(Mathf.Sin(Time.time * 2.8f + i * 0.9f)) * u * 0.12f;
-            float lado = i == 1 ? tam * 1.14f : tam;
-            float cx = centro + (i - 1) * distancia;
-            Texture ico = i == 1 ? SpriteFactory.IcoCubo : (i == 0 ? SpriteFactory.Maduro.texture : (Tema.Extra ? SpriteFactory.CultivoExtra.texture : SpriteFactory.Girasol.texture));
-            Icono(new Rect(cx - lado / 2f, baseY - lado - salto, lado, lado), ico, Color.white);
-        }
+        if (logoHorta != null) Icono(r, logoHorta, Color.white);
+        else Icono(r, SpriteFactory.Maduro.texture, Color.white);
+    }
+
+    // Ajustar el nombre a una sola línea evita recortes en pantallas estrechas.
+    void DibujarNombreLogo(Rect r, float tam, TextAnchor alineacion)
+    {
+        bool ajusteAnterior = sTexto.wordWrap;
+        sTexto.wordWrap = false;
+        sTexto.fontStyle = FontStyle.Bold;
+        sTexto.fontSize = Mathf.Max(8, Mathf.RoundToInt(tam));
+        float ancho = sTexto.CalcSize(new GUIContent(Textos.NombreJuego)).x;
+        if (ancho > r.width) tam *= r.width / ancho;
+        Texto(r, Textos.NombreJuego, tam, MenuClaro, alineacion, true, true);
+        sTexto.wordWrap = ajusteAnterior;
     }
 
     bool BotonMenu(Rect r, Color fondo, Texture icono, string titulo, string detalle, Color texto, float tam)

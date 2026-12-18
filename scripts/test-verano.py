@@ -414,7 +414,9 @@ def ajustes_estaticos(scripts):
     comprobar('poal' in claves['hint.first'][1] and 'este poal' in claves['msg.frozen'][1] and 'eixa terra' in claves['tutorial.autumn.3'][1] and 'haja' in claves['online.portBusy'][1], "vocabulario valenciano en pistas, tutorial y LAN")
     comprobar(all(not re.search(r'\bcubs?\b', v[1]) for v in claves.values()), "los recipientes se llaman poals en valenciano")
     comprobar(claves['online.allSolved'] == ['¡Todos lo han resuelto a tiempo!', 'Tots ho han resolt a temps!', 'Everyone solved it in time!'], "resultados online traducidos")
-    comprobar('NombreJuego = "L\'horta"' in textos and menu.count('Textos.NombreJuego') == 2, "marca exacta en el menú y los textos")
+    comprobar('NombreJuego = "L\'horta"' in textos and 'DibujarNombreLogo' in menu and 'Textos.NombreJuego' in menu, "marca exacta en el menú y los textos")
+    comprobar('Resources.Load<Texture2D>("LogoHorta")' in menu and 'sTexto.CalcSize' in menu and 'sTexto.wordWrap = false' in menu, "el logo se carga y el nombre se ajusta sin partirse")
+    comprobar((scripts.parents[1] / "Resources" / "LogoHorta.png").is_file(), "recurso del emblema del menú")
     proyecto = (scripts.parents[2] / 'ProjectSettings' / 'ProjectSettings.asset').read_text()
     comprobar('productName: "L\'horta"' in proyecto and 'Android: com.viclongor.tierra' in proyecto, "nombre Unity exacto e identificador Android conservado")
     for clave in ('ClaveIdioma', 'ClaveGeneral', 'ClaveMusica', 'ClaveEfectos', 'ClaveAncho', 'ClaveAlto', 'ClavePantalla', 'ClaveEscala'):
