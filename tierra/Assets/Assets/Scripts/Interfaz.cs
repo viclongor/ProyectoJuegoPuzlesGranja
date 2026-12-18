@@ -92,7 +92,7 @@ public partial class Interfaz : MonoBehaviour
         u = Mathf.Min(s.width, s.height) / 9.6f;
         if (!Application.isMobilePlatform) u = Mathf.Min(u, 78f);
         u = Mathf.Max(u, 36f);
-        altoSup = EnSupervivencia ? u * 2.45f : u * 1.62f;
+        altoSup = EnSupervivencia ? u * 2.45f + AltoExtraFichas() : u * 1.62f;
         altoInf = u * 1.55f;
     }
 
@@ -191,6 +191,9 @@ public partial class Interfaz : MonoBehaviour
         Color old = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.28f * a);
         GUI.Box(new Rect(r.x, r.y + u * 0.06f, r.width, r.height), GUIContent.none, sRedondo);
+        // al pasar el ratón por encima, el botón se aclara un poco (solo con ratón)
+        if (activo && !Application.isMobilePlatform && r.Contains(Event.current.mousePosition))
+            fondo = Color.Lerp(fondo, Color.white, 0.12f);
         GUI.color = new Color(fondo.r, fondo.g, fondo.b, fondo.a * a);
         bool prev = GUI.enabled;
         GUI.enabled = activo;
@@ -283,6 +286,7 @@ public partial class Interfaz : MonoBehaviour
             e.Use();
             return;
         }
+        if (TecladoCampos(e)) return;
         // mientras se escribe un nombre o un código, las demás teclas no son atajos
         if (pantalla != Pantalla.Ninguna || GUIUtility.keyboardControl != 0) return;
         bool usado = true;

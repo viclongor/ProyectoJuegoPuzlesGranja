@@ -12,6 +12,15 @@ public partial class Interfaz
     string nombreJugador, codigoSala = "";
     GUIStyle sCampo;
 
+    // Campos de texto del modo online (nombres para el foco de teclado)
+    const string CampoNombre = "CampoNombre", CampoCodigo = "CampoCodigo";
+    bool enfocarNombre, unirsePorTeclado;
+
+    // Animaciones del menú
+    readonly System.Collections.Generic.Dictionary<string, float> hoverMenu = new System.Collections.Generic.Dictionary<string, float>();
+    readonly System.Collections.Generic.Dictionary<ulong, float> aparicionJugador = new System.Collections.Generic.Dictionary<ulong, float>();
+    float altoSalaMostrado;
+
     static readonly Color RojoVida = new Color(0.85f, 0.2f, 0.2f);
     static readonly Color VerdeOk = new Color(0.25f, 0.6f, 0.2f);
     static readonly Color MenuOscuro = new Color(0.09f, 0.23f, 0.21f);
@@ -42,6 +51,10 @@ public partial class Interfaz
         tPantalla = Time.time;
         AudioJuego.Musica(PistaMusica.Online);
         if (nombreJugador == null) nombreJugador = PlayerPrefs.GetString("PuzleCultivos_Nombre", "");
+        enfocarNombre = !Application.isMobilePlatform;
+        unirsePorTeclado = false;
+        aparicionJugador.Clear();
+        altoSalaMostrado = 0f;
     }
 
     public void CerrarMenus()
@@ -134,7 +147,8 @@ public partial class Interfaz
         return r;
     }
 
-    void Campo(Rect r, ref string valor, int maximo, bool mayusculas)
+    // Campo de texto con cursor visible, marco que indica el foco y texto de ejemplo cuando está vacío.
+    void Campo(Rect r, ref string valor, int maximo, bool mayusculas, string control, string ejemplo)
     {
         if (sCampo == null)
         {
@@ -149,11 +163,135 @@ public partial class Interfaz
             sCampo.hover.textColor = MarronTexto;
             sCampo.padding = new RectOffset(12, 12, 4, 4);
         }
+        // El cursor de IMGUI es blanco por defecto y no se veía sobre el fondo crema.
+        GUI.skin.settings.cursorColor = MarronTexto;
+        GUI.skin.settings.cursorFlashSpeed = 1.2f;
+        GUI.skin.settings.selectionColor = new Color(1f, 0.78f, 0.25f, 0.55f);
         sCampo.fontSize = Mathf.RoundToInt(u * 0.42f);
-        Caja(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), new Color(0.55f, 0.42f, 0.3f));
+
+        bool foco = GUI.GetNameOfFocusedControl() == control;
+        bool encima = !Application.isMobilePlatform && r.Contains(Event.current.mousePosition);
+        float pulso = 0.5f + 0.5f * Mathf.Sin(Time.time * 4f);
+        if (foco)
+        {
+            // halo dorado que late y borde verde: se ve claramente dónde se escribe
+            float halo = u * (0.1f + 0.04f * pulso);
+            Caja(new Rect(r.x - halo, r.y - halo, r.width + 2f * halo, r.height + 2f * halo), new Color(1f, 0.8f, 0.3f, 0.3f + 0.25f * pulso));
+            Caja(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), new Color(0.25f, 0.55f, 0.2f));
+        }
+        else
+            Caja(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), encima ? new Color(0.72f, 0.55f, 0.35f) : new Color(0.55f, 0.42f, 0.3f));
+
+        Color fondoAnterior = GUI.backgroundColor;
+        GUI.backgroundColor = foco ? Color.white : (encima ? new Color(0.98f, 0.96f, 0.92f) : new Color(0.92f, 0.89f, 0.82f));
+        GUI.SetNextControlName(control);
         string nuevo = GUI.TextField(r, valor ?? "", maximo, sCampo);
+        GUI.backgroundColor = fondoAnterior;
         if (mayusculas) nuevo = nuevo.ToUpperInvariant();
         valor = nuevo;
+
+        if (string.IsNullOrEmpty(valor) && !foco && ejemplo != null)
+            Texto(r, ejemplo, u * 0.3f, new Color(MarronTexto.r, MarronTexto.g, MarronTexto.b, 0.4f), TextAnchor.MiddleCenter, false, false);
+    }
+
+    // Tab cambia de campo; Intro en el nombre pasa al código y en el código se une a la sala.
+    bool TecladoCampos(Event e)
+    {
+        if (pantalla != Pantalla.Online || sup == null || sup.Estado != EstadoOnline.Inactivo) return false;
+        string foco = GUI.GetNameOfFocusedControl();
+        if (e.keyCode == KeyCode.Tab || e.character == '\t')
+        {
+            if (e.keyCode == KeyCode.Tab) GUI.FocusControl(foco == CampoNombre ? CampoCodigo : CampoNombre);
+            e.Use();
+            return true;
+        }
+        if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter || e.character == '\n')
+        {
+            if (e.keyCode != KeyCode.None)
+            {
+                if (foco == CampoNombre) GUI.FocusControl(CampoCodigo);
+                else if (foco == CampoCodigo) unirsePorTeclado = true;
+            }
+            e.Use();
+            return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------
+    // Animaciones comunes del menú
+    // ------------------------------------------------------------------
+    static float Azar(int n) { return Mathf.Repeat(Mathf.Sin(n * 12.9898f) * 43758.5453f, 1f); }
+
+    // Hojas que caen y chispas que suben detrás de los paneles del menú.
+    void DibujarAmbiente(float alfa)
+    {
+        float t = Time.time;
+        float W = Screen.width, H = Screen.height;
+        Matrix4x4 anterior = GUI.matrix;
+        for (int i = 0; i < 24; i++)
+        {
+            float a = Azar(i * 3 + 1), b = Azar(i * 3 + 2), c = Azar(i * 3 + 3);
+            bool hoja = i % 3 != 0;
+            float fase = Mathf.Repeat(t * (0.03f + 0.04f * b) + a, 1f);
+            float tam = u * (hoja ? 0.3f + 0.3f * c : 0.16f + 0.16f * c);
+            float x = (a * 1.1f - 0.05f) * W + Mathf.Sin(t * (0.5f + b) + i) * u * 0.7f;
+            float y = hoja ? fase * (H + 2f * tam) - tam : (1f - fase) * (H + 2f * tam) - tam;
+            Color col = hoja ? Color.Lerp(new Color(0.55f, 0.82f, 0.35f), new Color(1f, 0.72f, 0.3f), c) : new Color(1f, 0.93f, 0.55f);
+            col.a = alfa * Mathf.Sin(fase * Mathf.PI) * (hoja ? 0.5f : 0.45f + 0.35f * Mathf.Abs(Mathf.Sin(t * 3f + i)));
+            GUI.matrix = anterior;
+            if (hoja) GUIUtility.RotateAroundPivot(Mathf.Sin(t * (0.7f + c) + i) * 55f + i * 37f, new Vector2(x, y));
+            Icono(new Rect(x - tam / 2f, y - tam / 2f, tam, tam), hoja ? SpriteFactory.Hoja.texture : SpriteFactory.IcoChispa, col);
+        }
+        GUI.matrix = anterior;
+    }
+
+    // Valor de 0 a 1 que sube suavemente mientras el ratón está encima (no se usa en pantallas táctiles).
+    float AnimHover(string clave, Rect r)
+    {
+        bool dentro = !Application.isMobilePlatform && !bloquearBarras && r.Contains(Event.current.mousePosition);
+        float v;
+        hoverMenu.TryGetValue(clave, out v);
+        if (Event.current.type == EventType.Repaint)
+        {
+            v = Mathf.MoveTowards(v, dentro ? 1f : 0f, Time.unscaledDeltaTime * 7f);
+            hoverMenu[clave] = v;
+        }
+        return v * v * (3f - 2f * v);
+    }
+
+    // Puntos suspensivos animados: ".", "..", "..." y vuelta a empezar, uno cada segundo.
+    // El texto se mide con los tres puntos para que no se desplace al cambiar.
+    void TextoConPuntos(Rect r, string texto, float tam, Color c, bool negrita)
+    {
+        int puntos = 1 + Mathf.FloorToInt(Mathf.Max(0f, Time.time - tPantalla)) % 3;
+        sTexto.fontSize = Mathf.Max(8, Mathf.RoundToInt(tam));
+        sTexto.fontStyle = negrita ? FontStyle.Bold : FontStyle.Normal;
+        float ancho = sTexto.CalcSize(new GUIContent(texto + "...")).x;
+        Rect rt = new Rect(r.center.x - ancho / 2f, r.y, ancho + tam, r.height);
+        Texto(rt, texto + new string('.', puntos), tam, c, TextAnchor.MiddleLeft, negrita, false);
+    }
+
+    // Recorta un texto con "…" para que quepa en una línea del ancho indicado.
+    string Recortar(string texto, float ancho, float tam, bool negrita)
+    {
+        if (string.IsNullOrEmpty(texto) || ancho <= 0f) return texto;
+        sTexto.fontSize = Mathf.Max(8, Mathf.RoundToInt(tam));
+        sTexto.fontStyle = negrita ? FontStyle.Bold : FontStyle.Normal;
+        if (sTexto.CalcSize(new GUIContent(texto)).x <= ancho) return texto;
+        for (int n = texto.Length - 1; n > 0; n--)
+        {
+            string corto = texto.Substring(0, n).TrimEnd() + "…";
+            if (sTexto.CalcSize(new GUIContent(corto)).x <= ancho) return corto;
+        }
+        return "…";
+    }
+
+    float AparicionJugador(ulong id)
+    {
+        float t0;
+        if (!aparicionJugador.TryGetValue(id, out t0)) { t0 = Time.time; aparicionJugador[id] = t0; }
+        return Ease.OutBack((Time.time - t0) * 4f);
     }
 
     // ------------------------------------------------------------------
@@ -162,6 +300,7 @@ public partial class Interfaz
     void PantallaPrincipal()
     {
         Velo(0.6f);
+        DibujarAmbiente(Mathf.Clamp01((Time.time - tPantalla) * 2f));
         bool horizontal = sa.width >= sa.height * 1.15f && sa.width >= u * 12.5f;
         float w = Mathf.Min(sa.width - u * 0.4f, u * (horizontal ? 13.2f : 8.4f));
         float h = u * (horizontal ? 8.4f : 10.8f);
@@ -192,15 +331,15 @@ public partial class Interfaz
 
         int n = gm.NivelParaContinuar();
         string continuar = Textos.T("menu.continue", Levels.Todos[n].mundo + 1, Levels.NumeroEnMundo(n));
-        if (BotonMenu(new Rect(x, y, ancho, hJugar), Amarillo, SpriteFactory.IcoFlecha, Textos.T("menu.play"), continuar, MarronTexto, u * 0.39f)) Jugar();
+        if (BotonMenu(new Rect(x, y, ancho, hJugar), Amarillo, SpriteFactory.IcoFlecha, Textos.T("menu.play"), continuar, MarronTexto, u * 0.39f, 0, true)) Jugar();
         y += hJugar + gap;
-        if (BotonMenu(new Rect(x, y, ancho, hLan), MenuSuave, SpriteFactory.IcoCorazon, Textos.T("menu.online"), Textos.T("menu.onlineHint", Supervivencia.MaxJugadores), MarronTexto, u * 0.34f)) AbrirOnline();
+        if (BotonMenu(new Rect(x, y, ancho, hLan), MenuSuave, SpriteFactory.IcoCorazon, Textos.T("menu.online"), Textos.T("menu.onlineHint", Supervivencia.MaxJugadores), MarronTexto, u * 0.34f, 1)) AbrirOnline();
         y += hLan + gap;
-        if (BotonMenu(new Rect(x, y, ancho, hCompacto), new Color(0.89f, 0.92f, 0.78f), SpriteFactory.IcoNiveles, Textos.T("menu.levels"), Textos.T("menu.levelsHint"), MarronTexto, u * 0.31f)) AbrirNivelesDesdeMenu();
+        if (BotonMenu(new Rect(x, y, ancho, hCompacto), new Color(0.89f, 0.92f, 0.78f), SpriteFactory.IcoNiveles, Textos.T("menu.levels"), Textos.T("menu.levelsHint"), MarronTexto, u * 0.31f, 2)) AbrirNivelesDesdeMenu();
         y += hCompacto + gap;
-        if (BotonMenu(new Rect(x, y, ancho, hCompacto), new Color(0.89f, 0.92f, 0.78f), SpriteFactory.IcoAjustes, Textos.T("menu.settings"), Textos.T("menu.settingsHint"), MarronTexto, u * 0.31f)) AbrirAjustes();
+        if (BotonMenu(new Rect(x, y, ancho, hCompacto), new Color(0.89f, 0.92f, 0.78f), SpriteFactory.IcoAjustes, Textos.T("menu.settings"), Textos.T("menu.settingsHint"), MarronTexto, u * 0.31f, 3)) AbrirAjustes();
         y += hCompacto + gap;
-        if (BotonMenu(new Rect(x, y, ancho, hSalir), new Color(0.93f, 0.74f, 0.65f), SpriteFactory.IcoSalir, Textos.T("menu.exit"), null, new Color(0.4f, 0.18f, 0.13f), u * 0.3f)) CerrarJuego();
+        if (BotonMenu(new Rect(x, y, ancho, hSalir), new Color(0.93f, 0.74f, 0.65f), SpriteFactory.IcoSalir, Textos.T("menu.exit"), null, new Color(0.4f, 0.18f, 0.13f), u * 0.3f, 4)) CerrarJuego();
 
         GUI.matrix = prev;
     }
@@ -218,7 +357,8 @@ public partial class Interfaz
         float margen = u * 0.3f;
         if (horizontal)
         {
-            Texto(new Rect(r.x + margen, r.y + u * 0.38f, r.width - 2f * margen, u * 0.3f), Textos.T("menu.kicker"), u * 0.22f, MenuDorado, TextAnchor.MiddleCenter, true, false);
+            Color kicker = new Color(MenuDorado.r, MenuDorado.g, MenuDorado.b, 0.75f + 0.25f * Mathf.Sin(Time.time * 2.2f));
+            Texto(new Rect(r.x + margen, r.y + u * 0.38f, r.width - 2f * margen, u * 0.3f), Textos.T("menu.kicker"), u * 0.22f, kicker, TextAnchor.MiddleCenter, true, false);
             DibujarNombreLogo(new Rect(r.x + margen, r.y + u * 0.8f, r.width - 2f * margen, u * 0.85f), u * 0.76f, TextAnchor.MiddleCenter);
             Texto(new Rect(r.x + margen, r.y + u * 1.72f, r.width - 2f * margen, u * 0.7f), Textos.T("menu.tagline"), u * 0.27f, MenuSuave, TextAnchor.MiddleCenter, false, false);
             float tam = Mathf.Min(r.width - 2f * margen, u * 3.4f);
@@ -235,8 +375,11 @@ public partial class Interfaz
         }
     }
 
+    // El emblema flota y "respira" despacio.
     void DibujarEmblema(Rect r)
     {
+        r = Escalar(r, 1f + 0.025f * Mathf.Sin(Time.time * 1.3f));
+        r.y += Mathf.Sin(Time.time * 1.8f) * u * 0.07f;
         if (logoHorta != null) Icono(r, logoHorta, Color.white);
         else Icono(r, SpriteFactory.Maduro.texture, Color.white);
     }
@@ -254,11 +397,25 @@ public partial class Interfaz
         sTexto.wordWrap = ajusteAnterior;
     }
 
-    bool BotonMenu(Rect r, Color fondo, Texture icono, string titulo, string detalle, Color texto, float tam)
+    // Botón grande del menú principal: entra deslizándose con rebote (uno detrás de otro según
+    // su orden), se eleva y se ilumina al pasar el ratón y, si se destaca, tiene un halo que late.
+    bool BotonMenu(Rect r, Color fondo, Texture icono, string titulo, string detalle, Color texto, float tam, int orden, bool destacar = false)
     {
-        bool pulsado = Boton(r, fondo, null, null, texto);
+        float entrada = Ease.OutBack((Time.time - tPantalla - 0.12f - orden * 0.07f) * 3.2f);
+        if (entrada <= 0.001f) return false;
+        float hover = AnimHover(titulo, r);
+        r.x += (1f - entrada) * u * 0.9f;
+        r.y -= hover * u * 0.05f;
+        r = Escalar(r, 1f + 0.02f * hover);
+        if (destacar && entrada >= 0.99f)
+        {
+            float latido = 0.5f + 0.5f * Mathf.Sin(Time.time * 3f);
+            float halo = u * (0.06f + 0.06f * latido);
+            Caja(new Rect(r.x - halo, r.y - halo, r.width + 2f * halo, r.height + 2f * halo), new Color(1f, 0.85f, 0.35f, 0.18f + 0.22f * latido));
+        }
+        bool pulsado = Boton(r, Color.Lerp(fondo, Color.white, 0.18f * hover), null, null, texto);
         float lado = Mathf.Min(r.height * 0.62f, u * 0.7f);
-        float x = r.x + u * 0.2f;
+        float x = r.x + u * 0.2f + hover * u * 0.08f;
         Icono(new Rect(x, r.center.y - lado / 2f, lado, lado), icono, texto);
         x += lado + u * 0.18f;
         float ancho = r.xMax - u * 0.2f - x;
@@ -284,6 +441,8 @@ public partial class Interfaz
     void PantallaOnline()
     {
         Velo(0.5f);
+        DibujarAmbiente(Mathf.Clamp01((Time.time - tPantalla) * 2f));
+        if (aparicionJugador.Count > 0) aparicionJugador.Clear();
         float w = Mathf.Min(sa.width - u * 0.6f, u * 8.4f);
         float h = u * 10.2f;
         Matrix4x4 prev;
@@ -322,9 +481,15 @@ public partial class Interfaz
             return;
         }
 
-        Texto(new Rect(x, y, ancho, u * 0.5f), Textos.T("online.name"), u * 0.3f, MarronTexto, TextAnchor.MiddleLeft, true, false);
+        string foco = GUI.GetNameOfFocusedControl();
+        Texto(new Rect(x, y, ancho, u * 0.5f), Textos.T("online.name"), u * 0.3f, foco == CampoNombre ? MenuVerde : MarronTexto, TextAnchor.MiddleLeft, true, false);
         y += u * 0.55f;
-        Campo(new Rect(x, y, ancho, u * 0.9f), ref nombreJugador, 12, false);
+        Campo(new Rect(x, y, ancho, u * 0.9f), ref nombreJugador, 12, false, CampoNombre, Textos.T("online.namePlaceholder"));
+        if (enfocarNombre && Event.current.type == EventType.Repaint)
+        {
+            enfocarNombre = false;
+            if (string.IsNullOrEmpty(nombreJugador)) GUI.FocusControl(CampoNombre);
+        }
         y += u * 1.2f;
 
         bool hayNombre = !string.IsNullOrEmpty(nombreJugador) && nombreJugador.Trim().Length > 0;
@@ -336,13 +501,15 @@ public partial class Interfaz
         }
         y += u * 1.5f;
 
-        Texto(new Rect(x, y, ancho, u * 0.5f), Textos.T("online.codePrompt"), u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, false, false);
+        Texto(new Rect(x, y, ancho, u * 0.5f), Textos.T("online.codePrompt"), u * 0.28f, foco == CampoCodigo ? MenuVerde : MarronTexto, TextAnchor.MiddleCenter, foco == CampoCodigo, false);
         y += u * 0.6f;
         float wCampo = ancho - u * 2.9f;
-        Campo(new Rect(x, y + u * 0.15f, wCampo, u * 0.9f), ref codigoSala, 15, true);
+        Campo(new Rect(x, y + u * 0.15f, wCampo, u * 0.9f), ref codigoSala, 15, true, CampoCodigo, Textos.T("online.codePlaceholder"));
         bool hayCodigo = !string.IsNullOrEmpty(codigoSala) && codigoSala.Trim().Length > 0;
+        bool unirseTeclado = unirsePorTeclado;
+        unirsePorTeclado = false;
         if (Boton(new Rect(x + wCampo + u * 0.2f, y, u * 2.7f, u * 1.2f), Crema, SpriteFactory.IcoFlecha, Textos.T("online.join"), MarronTexto,
-                hayNombre && hayCodigo))
+                hayNombre && hayCodigo) || (unirseTeclado && hayNombre && hayCodigo))
         {
             PlayerPrefs.SetString("PuzleCultivos_Nombre", nombreJugador);
             GUIUtility.keyboardControl = 0;
@@ -372,12 +539,28 @@ public partial class Interfaz
     void PantallaSala()
     {
         Velo(0.5f);
+        DibujarAmbiente(1f);
         float w = Mathf.Min(sa.width - u * 0.6f, u * 8.4f);
-        float h = u * 11f;
+        float x0 = u * 0.5f, ancho = w - u * 1f;
+
+        // Lista de jugadores en una o dos columnas; solo queda un hueco libre a la vista
+        // ("Esperando jugador...") para que una sala de 20 no ocupe toda la pantalla.
+        int n = sup.Jugadores.Count;
+        bool llena = n >= Supervivencia.MaxJugadores;
+        int huecos = n + (llena ? 0 : 1);
+        int cols = ancho >= u * 6.5f ? 2 : 1;
+        int filas = Mathf.Max(2, (huecos + cols - 1) / cols);
+        float altoFila = u * 0.62f, pasoFila = u * 0.72f;
+        float objetivo = u * 7.75f + filas * pasoFila;
+        if (altoSalaMostrado <= 0f) altoSalaMostrado = objetivo;
+        else if (Event.current.type == EventType.Repaint)
+            altoSalaMostrado = Mathf.Lerp(altoSalaMostrado, objetivo, 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime));
+        float h = altoSalaMostrado;
+
         Matrix4x4 prev;
         Rect r = AbrirPanel(w, h, Textos.T("online.roomTitle"), out prev);
         BotonAjustesPanel(r);
-        float x = r.x + u * 0.5f, ancho = r.width - u * 1f;
+        float x = r.x + x0;
         float y = r.y + u * 1.3f;
 
         Texto(new Rect(x, y, ancho, u * 0.4f), Textos.T("online.code"), u * 0.28f, MarronTexto, TextAnchor.MiddleCenter, false, false);
@@ -385,6 +568,11 @@ public partial class Interfaz
         string codigo = string.IsNullOrEmpty(sup.Codigo) ? "..." : sup.Codigo;
         Rect rc = new Rect(x + u * 0.4f, y, ancho - u * 0.8f, u * 1f);
         Caja(rc, new Color(0.2f, 0.14f, 0.08f));
+        // brillo que recorre el código de vez en cuando
+        float barrido = Mathf.Repeat(Time.time * 0.45f, 1.6f) - 0.3f;
+        if (barrido > 0f && barrido < 1f)
+            Caja(new Rect(rc.x + rc.width * barrido - u * 0.3f, rc.y + u * 0.08f, u * 0.6f, rc.height - u * 0.16f),
+                new Color(1f, 0.9f, 0.5f, 0.12f * Mathf.Sin(barrido * Mathf.PI)));
         Texto(rc, string.Join(" ", System.Array.ConvertAll(codigo.ToCharArray(), c => c.ToString())), u * 0.6f, new Color(1f, 0.88f, 0.4f));
         y += u * 1.08f;
         string ip = string.IsNullOrEmpty(sup.Direccion) ? "..." : sup.Direccion;
@@ -410,44 +598,65 @@ public partial class Interfaz
         }
         y += u * 0.95f;
 
-        Texto(new Rect(x, y, ancho, u * 0.5f), Textos.T("online.players", sup.Jugadores.Count, Supervivencia.MaxJugadores),
+        Texto(new Rect(x, y, ancho, u * 0.5f), Textos.T("online.players", n, Supervivencia.MaxJugadores),
             u * 0.32f, MarronTexto, TextAnchor.MiddleLeft, true, false);
+        // barra de ocupación de la sala
+        Rect ocup = new Rect(x + ancho * 0.55f, y + u * 0.17f, ancho * 0.45f, u * 0.16f);
+        Caja(ocup, new Color(0f, 0f, 0f, 0.12f), sPildora);
+        float lleno = Mathf.Clamp01((float)n / Supervivencia.MaxJugadores);
+        if (lleno > 0f) Caja(new Rect(ocup.x, ocup.y, Mathf.Max(ocup.height, ocup.width * lleno), ocup.height), new Color(0.4f, 0.7f, 0.3f), sPildora);
         y += u * 0.55f;
-        for (int i = 0; i < Supervivencia.MaxJugadores; i++)
+
+        float gapCol = u * 0.15f;
+        float colW = (ancho - (cols - 1) * gapCol) / cols;
+        float bordeLista = r.yMax - u * 2.85f;   // no pisar el botón de empezar mientras el panel crece
+        for (int i = 0; i < huecos; i++)
         {
-            Rect fila = new Rect(x, y, ancho, u * 0.75f);
-            if (i < sup.Jugadores.Count)
+            Rect fila = new Rect(x + (i % cols) * (colW + gapCol), y + (i / cols) * pasoFila, colW, altoFila);
+            if (fila.yMax > bordeLista + u * 0.05f) break;
+            if (i < n)
             {
                 var j = sup.Jugadores[i];
                 bool yo = j.id == sup.MiId;
-                Caja(fila, yo ? new Color(1f, 0.85f, 0.45f) : new Color(0.9f, 0.85f, 0.72f));
-                Icono(new Rect(fila.x + u * 0.12f, fila.y + u * 0.1f, u * 0.55f, u * 0.55f), SpriteFactory.IcoCorazon, Color.white);
-                string extra = (j.id == 0 ? Textos.T("online.host") : "") + (yo ? Textos.T("online.you") : "");
-                Texto(new Rect(fila.x + u * 0.8f, fila.y, fila.width - u * 0.9f, fila.height), j.nombre + extra, u * 0.32f,
+                float k = AparicionJugador(j.id);
+                Rect rf = Escalar(fila, Mathf.Max(0.01f, k));
+                Caja(rf, yo ? new Color(1f, 0.85f, 0.45f) : new Color(0.9f, 0.85f, 0.72f));
+                float ico = rf.height * 0.72f;
+                Icono(new Rect(rf.x + u * 0.1f, rf.center.y - ico / 2f, ico, ico), SpriteFactory.IcoCorazon, Color.white);
+                string etiqueta = (j.id == 0 ? Textos.T("online.host") : "") + (yo ? Textos.T("online.you") : "");
+                etiqueta = etiqueta.Replace("·", "").Replace("(", "").Replace(")", "").Trim();
+                float tamEtiqueta = u * 0.2f * k, tamNombre = u * 0.3f * k;
+                float anchoEtiqueta = 0f;
+                if (etiqueta.Length > 0)
+                {
+                    sTexto.fontSize = Mathf.Max(8, Mathf.RoundToInt(tamEtiqueta));
+                    sTexto.fontStyle = FontStyle.Normal;
+                    anchoEtiqueta = sTexto.CalcSize(new GUIContent(etiqueta)).x + u * 0.1f;
+                    Texto(new Rect(rf.xMax - anchoEtiqueta - u * 0.08f, rf.y, anchoEtiqueta, rf.height), etiqueta, tamEtiqueta,
+                        new Color(MarronTexto.r, MarronTexto.g, MarronTexto.b, 0.75f), TextAnchor.MiddleRight, false, false);
+                }
+                float xn = rf.x + u * 0.2f + ico, wn = rf.xMax - xn - anchoEtiqueta - u * 0.12f;
+                Texto(new Rect(xn, rf.y, wn, rf.height), Recortar(j.nombre, wn, tamNombre, true), tamNombre,
                     MarronTexto, TextAnchor.MiddleLeft, true, false);
             }
             else
             {
-                Caja(fila, new Color(0f, 0f, 0f, 0.07f));
-                Texto(fila, Textos.T("online.waitPlayer"), u * 0.26f, new Color(MarronTexto.r, MarronTexto.g, MarronTexto.b, 0.5f),
-                    TextAnchor.MiddleCenter, false, false);
+                float latido = 0.5f + 0.5f * Mathf.Sin(Time.time * 2f);
+                Caja(fila, new Color(0f, 0f, 0f, 0.05f + 0.04f * latido));
+                TextoConPuntos(fila, Textos.T("online.waitPlayer"), u * 0.26f,
+                    new Color(MarronTexto.r, MarronTexto.g, MarronTexto.b, 0.55f), false);
             }
-            y += u * 0.85f;
         }
 
-        y += u * 0.15f;
+        Rect rEmpezar = new Rect(x, r.yMax - u * 2.75f, ancho, u * 1.2f);
         if (sup.EsAnfitrion)
         {
             string txt = Textos.T(sup.Jugadores.Count <= 1 ? "online.startSolo" : "online.start");
-            if (Boton(new Rect(x, y, ancho, u * 1.2f), Amarillo, SpriteFactory.IcoFlecha, txt, MarronTexto, sup.PuedeEmpezar))
+            if (Boton(rEmpezar, Amarillo, SpriteFactory.IcoFlecha, txt, MarronTexto, sup.PuedeEmpezar))
                 sup.Empezar();
         }
         else
-        {
-            int puntos = 1 + (int)(Time.time * 2f) % 3;
-            Texto(new Rect(x, y, ancho, u * 1.2f), Textos.T("online.waitHost") + new string('.', puntos), u * 0.3f,
-                MarronTexto, TextAnchor.MiddleCenter, false, false);
-        }
+            TextoConPuntos(rEmpezar, Textos.T("online.waitHost"), u * 0.3f, MarronTexto, false);
 
         if (Boton(new Rect(r.center.x - u * 1.8f, r.yMax - u * 1.4f, u * 3.6f, u * 1.1f), Crema, SpriteFactory.IcoCasa, Textos.T("common.exit"), MarronTexto))
         {
@@ -464,7 +673,13 @@ public partial class Interfaz
     {
         Velo(0.5f);
         float w = Mathf.Min(sa.width - u * 0.6f, u * 8.4f);
-        float h = u * 9.4f;
+        // con muchos jugadores la clasificación pasa a dos columnas y filas más bajas
+        int total = sup.Jugadores.Count;
+        bool compacta = total > 5;
+        int cols = compacta && w - u >= u * 6.5f ? 2 : 1;
+        int filas = Mathf.Max(1, (total + cols - 1) / cols);
+        float altoFila = compacta ? u * 0.58f : u * 0.75f, pasoFila = altoFila + (compacta ? u * 0.08f : u * 0.1f);
+        float h = Mathf.Max(u * 9.4f - 4f * u * 0.85f + Mathf.Min(4, filas) * u * 0.85f, u * 4.45f + filas * pasoFila);
         Matrix4x4 prev;
         Rect r = AbrirPanelFinal(w, h, out prev);
         float x = r.x + u * 0.5f, ancho = r.width - u * 1f;
@@ -483,18 +698,24 @@ public partial class Interfaz
             int rb = b.rondaEliminado == 0 ? int.MaxValue : b.rondaEliminado;
             return rb.CompareTo(ra);
         });
+        float gapCol = u * 0.15f;
+        float colW = (ancho - (cols - 1) * gapCol) / cols;
+        float escala = compacta ? 0.82f : 1f;
         for (int i = 0; i < orden.Count; i++)
         {
             var j = orden[i];
-            Rect fila = new Rect(x, y, ancho, u * 0.75f);
+            // en una columna se ordena hacia abajo; en dos, primero la columna izquierda
+            int col = cols == 1 ? 0 : i / filas, fil = cols == 1 ? i : i % filas;
+            Rect fila = new Rect(x + col * (colW + gapCol), y + fil * pasoFila, colW, altoFila);
             Caja(fila, i == 0 ? new Color(1f, 0.85f, 0.45f) : new Color(0.9f, 0.85f, 0.72f));
-            Texto(new Rect(fila.x + u * 0.15f, fila.y, u * 0.8f, fila.height), Textos.Posicion(i + 1), u * 0.36f, MarronTexto,
+            float anchoPos = u * 0.75f * escala, anchoDetalle = u * (compacta ? 1.45f : 2f);
+            Texto(new Rect(fila.x + u * 0.15f, fila.y, anchoPos, fila.height), Textos.Posicion(i + 1), u * 0.36f * escala, MarronTexto,
                 TextAnchor.MiddleLeft, true, false);
-            Texto(new Rect(fila.x + u * 0.9f, fila.y, fila.width - u * 3f, fila.height), j.nombre + (j.id == sup.MiId ? Textos.T("online.you") : ""),
-                u * 0.32f, MarronTexto, TextAnchor.MiddleLeft, true, false);
+            float xn = fila.x + u * 0.15f + anchoPos, wn = fila.xMax - u * 0.15f - anchoDetalle - xn;
+            Texto(new Rect(xn, fila.y, wn, fila.height), Recortar(j.nombre + (j.id == sup.MiId ? Textos.T("online.you") : ""), wn, u * 0.32f * escala, true),
+                u * 0.32f * escala, MarronTexto, TextAnchor.MiddleLeft, true, false);
             string detalle = j.vidas > 0 ? Textos.T("online.survives") : (j.desconectado ? Textos.T("online.left") : Textos.T("online.roundShort", j.rondaEliminado));
-            Texto(new Rect(fila.xMax - u * 2.1f, fila.y, u * 2f, fila.height), detalle, u * 0.26f, MarronTexto, TextAnchor.MiddleRight, false, false);
-            y += u * 0.85f;
+            Texto(new Rect(fila.xMax - u * 0.1f - anchoDetalle, fila.y, anchoDetalle, fila.height), detalle, u * 0.26f * escala, MarronTexto, TextAnchor.MiddleRight, false, false);
         }
 
         float by = r.yMax - u * 1.45f;
@@ -563,16 +784,17 @@ public partial class Interfaz
         Rect rCubos = new Rect(xv - cw - u * 0.15f, panel.y + u * 0.1f, cw, u * 0.8f);
         Contador(rCubos, SpriteFactory.IcoCubo, "×" + gm.CubosRestantes, pulsoCubos, pulsoError);
 
-        // jugadores
-        int n = Mathf.Max(1, sup.Jugadores.Count);
-        float gap = u * 0.1f;
-        float chip = Mathf.Min(u * 2.4f, (panel.width - u * 0.4f - (n - 1) * gap) / n);
-        float x0 = panel.center.x - (n * chip + (n - 1) * gap) / 2f;
-        for (int i = 0; i < sup.Jugadores.Count; i++)
+        // jugadores: una fila si caben; si no (hasta 20), varias filas centradas
+        int n = sup.Jugadores.Count;
+        int cols, filas;
+        float chip, altoChip, gap = u * 0.1f;
+        DisposicionFichas(panel.width - u * 0.4f, n, out cols, out filas, out chip, out altoChip);
+        for (int i = 0; i < n; i++)
         {
-            var j = sup.Jugadores[i];
-            Rect rc = new Rect(x0 + i * (chip + gap), panel.y + u * 1.02f, chip, u * 0.72f);
-            DibujarFicha(rc, j);
+            int fila = i / cols, enFila = Mathf.Min(cols, n - fila * cols);
+            float x0 = panel.center.x - (enFila * chip + (enFila - 1) * gap) / 2f;
+            Rect rc = new Rect(x0 + (i % cols) * (chip + gap), panel.y + u * 1.02f + fila * (altoChip + gap), chip, altoChip);
+            DibujarFicha(rc, sup.Jugadores[i]);
         }
 
         // barra de progreso
@@ -586,14 +808,61 @@ public partial class Interfaz
         }
     }
 
+    const float FichaMinima = 1.9f;   // ancho mínimo de cada ficha, en unidades u
+
+    void DisposicionFichas(float anchoUtil, int n, out int cols, out int filas, out float chip, out float altoChip)
+    {
+        float gap = u * 0.1f;
+        n = Mathf.Max(1, n);
+        cols = Mathf.Max(1, Mathf.FloorToInt((anchoUtil + gap) / (u * FichaMinima + gap)));
+        if (n <= cols)
+        {
+            cols = n; filas = 1;
+            altoChip = u * 0.72f;
+        }
+        else
+        {
+            filas = (n + cols - 1) / cols;
+            altoChip = u * 0.62f;
+        }
+        chip = Mathf.Min(u * 2.4f, (anchoUtil - (cols - 1) * gap) / cols);
+    }
+
+    // Alto extra de la barra superior cuando las fichas de los jugadores ocupan varias filas.
+    float AltoExtraFichas()
+    {
+        if (sup == null || sup.Jugadores.Count <= 1) return 0f;
+        float m = u * 0.14f;
+        int cols, filas;
+        float chip, altoChip;
+        DisposicionFichas(sa.width - 2f * m - u * 0.4f, sup.Jugadores.Count, out cols, out filas, out chip, out altoChip);
+        if (filas <= 1) return 0f;
+        return Mathf.Max(0f, filas * altoChip + (filas - 1) * u * 0.1f - u * 0.72f);
+    }
+
     void DibujarFicha(Rect rc, JugadorInfo j)
     {
         bool yo = j.id == sup.MiId;
+        bool mirando = sup.EstaEspectando && sup.Espectando == j.id;
+        bool clicable = sup.PuedeEspectar(j) && !Modal;
+        float hover = clicable ? AnimHover("ficha" + j.id, rc) : 0f;
+        if (clicable)
+        {
+            rc.y -= hover * u * 0.04f;
+            // los nombres que se pueden pulsar tienen un borde claro que late suavemente
+            float latido = 0.5f + 0.5f * Mathf.Sin(Time.time * 3f + j.id);
+            Color borde = mirando ? new Color(1f, 0.82f, 0.25f, 0.75f + 0.25f * latido) : new Color(1f, 1f, 1f, 0.25f + 0.2f * latido + 0.3f * hover);
+            float g = mirando ? u * 0.07f : u * 0.04f;
+            Caja(new Rect(rc.x - g, rc.y - g, rc.width + 2f * g, rc.height + 2f * g), borde);
+        }
         float a = j.Vivo ? 1f : 0.45f;
         Color fondo = yo ? new Color(1f, 0.85f, 0.45f, 0.95f * a) : new Color(0.95f, 0.9f, 0.8f, 0.9f * a);
+        if (mirando) fondo = new Color(1f, 0.95f, 0.75f, 1f);
+        fondo = Color.Lerp(fondo, Color.white, 0.25f * hover);
         Caja(rc, fondo);
         Color txt = new Color(MarronTexto.r, MarronTexto.g, MarronTexto.b, a);
-        Texto(new Rect(rc.x + u * 0.1f, rc.y + u * 0.02f, rc.width - u * 0.55f, rc.height * 0.5f), j.nombre, u * 0.24f, txt,
+        float wNombre = rc.width - u * 0.55f, tamNombre = u * 0.24f;
+        Texto(new Rect(rc.x + u * 0.1f, rc.y + u * 0.02f, wNombre, rc.height * 0.5f), Recortar(j.nombre, wNombre, tamNombre, true), tamNombre, txt,
             TextAnchor.MiddleLeft, true, false);
         float tc = rc.height * 0.36f;
         for (int i = 0; i < Supervivencia.VidasIniciales; i++)
@@ -608,6 +877,11 @@ public partial class Interfaz
         {
             int p = (int)(Time.time * 3f + j.id) % 3;
             Texto(re, new string('.', p + 1), u * 0.3f, txt);
+        }
+        if (clicable && GUI.Button(rc, GUIContent.none, GUIStyle.none))
+        {
+            AudioJuego.Reproducir(Sonido.Boton);
+            sup.Espectar(j.id);
         }
     }
 
@@ -643,7 +917,11 @@ public partial class Interfaz
         Color color = new Color(0.1f, 0.15f, 0.1f, 0.9f);
         if (sup.Fase == FaseRonda.Esperando)
         {
-            if (!sup.YoVivo) aviso = Textos.T("online.eliminated");
+            if (!sup.YoVivo)
+            {
+                var mirado = sup.Espectado;
+                aviso = mirado != null ? Textos.T("online.spectating", mirado.nombre) : Textos.T("online.eliminated");
+            }
             else if (sup.YoResolvi) { aviso = Textos.T("online.resolved", Textos.Numero(sup.MisSegundos)); color = new Color(0.2f, 0.45f, 0.15f, 0.92f); }
             else { aviso = Textos.T("online.timeout"); color = new Color(0.6f, 0.16f, 0.12f, 0.92f); }
         }
