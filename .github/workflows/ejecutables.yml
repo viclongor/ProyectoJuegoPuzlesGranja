@@ -1,0 +1,89 @@
+name: Ejecutables comprimidos en la rama
+
+# Compila Windows, Linux y Android con los workflows existentes y guarda los
+# paquetes resultantes en la carpeta ejecutables/ de la misma rama.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/project-thread-etcrn6
+    paths-ignore:
+      - 'ejecutables/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ejecutables-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  linux:
+    uses: ./.github/workflows/linux.yml
+    secrets: inherit
+
+  windows:
+    uses: ./.github/workflows/windows.yml
+    secrets: inherit
+
+  android:
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+
+  publicar:
+    name: Subir los ejecutables a la rama
+    needs: [linux, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Descargar los paquetes compilados
+        uses: actions/download-artifact@v4
+        with:
+          pattern: lhorta-*-*
+          path: ejecutables
+          merge-multiple: true
+
+      - name: Comprobar los paquetes
+        run: |
+          rm -f ejecutables/*.log
+          ls -la ejecutables
+          for f in lhorta-windows-x86_64.zip lhorta-linux-x86_64.tar.gz lhorta-android-arm64.apk; do
+            test -s "ejecutables/$f" || { echo "::error::Falta ejecutables/$f"; exit 1; }
+            (cd ejecutables && sha256sum -c "$f.sha256")
+          done
+          find ejecutables -type f ! -name 'lhorta-windows-x86_64.zip*' ! -name 'lhorta-linux-x86_64.tar.gz*' ! -name 'lhorta-android-arm64.apk*' -delete
+          cat > ejecutables/LEEME.md <<MD
+          # Ejecutables de L'horta
+
+          Compilados automáticamente desde el commit \`${GITHUB_SHA::7}\` de la rama \`${GITHUB_REF_NAME}\`.
+
+          | Plataforma | Archivo | Cómo jugar |
+          |---|---|---|
+          | Windows 64 bits | \`lhorta-windows-x86_64.zip\` | Descomprime todo el zip y abre el ejecutable \`.exe\` de la carpeta. |
+          | Linux 64 bits | \`lhorta-linux-x86_64.tar.gz\` | \`tar -xzf lhorta-linux-x86_64.tar.gz && cd lhorta-linux-x86_64 && ./jugar.sh\` |
+          | Android (ARM64) | \`lhorta-android-arm64.apk\` | Copia el APK al móvil, ábrelo y permite instalar apps de origen desconocido. |
+
+          Cada archivo tiene al lado su suma SHA-256 (\`.sha256\`).
+          MD
+
+      - name: Guardar en la rama
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898283+github-actions[bot]@users.noreply.github.com'
+          git add -A ejecutables
+          if git diff --cached --quiet; then
+            echo 'No hay cambios en los ejecutables.'
+            exit 0
+          fi
+          git commit -m "Actualiza los ejecutables de Windows, Linux y Android (${GITHUB_SHA::7})"
+          for i in 1 2 3 4; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
