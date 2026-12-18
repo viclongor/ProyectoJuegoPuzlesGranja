@@ -56,11 +56,13 @@ También puedes ejecutar `./lhorta.x86_64` desde esa misma carpeta. El lanzador 
 
 ### Supervivencia en LAN (sin Internet)
 
-El modo **Supervivencia online** del menú funciona por **red local**: los ordenadores se conectan directamente al anfitrión con **Netcode for GameObjects** y **Unity Transport**. No usa Unity Cloud, Relay, cuentas ni Internet. Pueden jugar hasta **4 jugadores** (incluido el anfitrión).
+El modo **Supervivencia online** del menú funciona por **red local**: los ordenadores se conectan directamente al anfitrión con **Netcode for GameObjects** y **Unity Transport**. No usa Unity Cloud, Relay, cuentas ni Internet. Pueden jugar hasta **20 jugadores** (incluido el anfitrión).
 
 1. Conecta todos los ordenadores a la misma red Wi-Fi o por cable. Abre el juego en cada uno y entra en **Supervivencia online**.
 2. En un ordenador, escribe tu nombre y pulsa **Crear sala nueva**. La sala muestra un **código de 7 caracteres** y la **IP del anfitrión**. Si el ordenador tiene varias IP, puedes pulsar **Otra IP** para elegir la de la red del aula.
 3. En los demás ordenadores, escribe tu nombre y el **código** o la **IP** del anfitrión (por ejemplo, `192.168.1.42`) y pulsa **Unirse**. El anfitrión pulsa **¡Empezar!** cuando todos estén en la sala.
+
+Quien queda eliminado pasa a mirar la partida: se muestra automáticamente el tablero de un jugador vivo (el último en pie o uno al azar si quedan varios) y se puede cambiar pulsando el nombre de otro jugador vivo en el marcador superior.
 
 El anfitrión debe mantener el juego abierto. Si no se conectan, comprueba que están en la misma red y que el cortafuegos del anfitrión permita **UDP 7777**; no hace falta abrir puertos del router. Si aparece `127.0.0.1`, esa dirección solo sirve para probar en el mismo ordenador: comprueba la conexión de red del anfitrión. Las redes de invitados o con aislamiento entre equipos pueden impedir la conexión aunque tengan Internet.
 
