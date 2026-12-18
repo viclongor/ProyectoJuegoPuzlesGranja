@@ -12,6 +12,9 @@ using Unity.Netcode.Transports.UTP;
 //  - En cada ronda todos reciben el mismo puzle (lo genera el anfitrión) y tienen un tiempo límite.
 //  - Quien no lo resuelve a tiempo pierde una vida. Con 0 vidas queda eliminado.
 //  - Gana el último que sigue vivo (si juegas solo, se cuenta hasta qué ronda llegas).
+//  - Caben hasta MaxJugadores (20) por sala, contando al anfitrión.
+//  - Quien queda eliminado puede mirar el tablero de cualquier jugador vivo: cada jugador vivo
+//    manda sus cubos al anfitrión y este reenvía los tableros solo a los eliminados.
 //
 // La conexión usa Netcode for GameObjects y Unity Transport directamente por UDP, sin servicios externos.
 // Los paquetes se declaran en Packages/manifest.json. El símbolo PUZLE_ONLINE se configura
@@ -39,7 +42,7 @@ public class Supervivencia : MonoBehaviour
     public Interfaz ui;
 
     public const int VidasIniciales = 3;
-    public const int MaxJugadores = 4;
+    public const int MaxJugadores = 20;
     public const float CuentaAtras = 3f;
 
     // ---------- Estado visible para la interfaz ----------
@@ -93,6 +96,13 @@ public class Supervivencia : MonoBehaviour
     public bool YoResolvi { get; private set; }
     public float MisSegundos { get; private set; }
 
+    // ---------- Modo espectador (jugadores eliminados) ----------
+    public const ulong SinEspectar = ulong.MaxValue;
+    ulong espectando = SinEspectar;
+    public ulong Espectando { get { return espectando; } }
+    public bool EstaEspectando { get { return espectando != SinEspectar && Estado == EstadoOnline.Jugando && !YoVivo; } }
+    public JugadorInfo Espectado { get { return EstaEspectando ? Buscar(espectando) : null; } }
+
 #if PUZLE_ONLINE
     public bool Disponible { get { return true; } }
 #else
@@ -113,6 +123,14 @@ public class Supervivencia : MonoBehaviour
     bool rondaAbierta;
     float limiteRonda, tProximaRonda = -1f, tFin = -1f;
     int jugadoresAlEmpezar, semillaBase;
+    readonly HashSet<ulong> tablerosCambiados = new HashSet<ulong>();
+    float proximoReenvio;
+
+    // tableros de la ronda actual (id del jugador -> "x:y,x:y" con sus cubos)
+    readonly Dictionary<ulong, string> tableros = new Dictionary<ulong, string>();
+    bool tableroPendiente;
+    float proximoTablero;
+    const float IntervaloTablero = 0.15f;
 
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -182,6 +200,99 @@ public class Supervivencia : MonoBehaviour
         EnviarAlAnfitrion("HECHO|" + Ronda + "|1|" + MisSegundos.ToString("0.0", Inv));
     }
 
+    // El GameManager avisa cada vez que el jugador pone, quita o reinicia sus cubos.
+    public void AlCambiarTablero()
+    {
+        if (Estado == EstadoOnline.Jugando && YoVivo) tableroPendiente = true;
+    }
+
+    // =====================================================================
+    // Modo espectador
+    // =====================================================================
+    public bool PuedeEspectar(JugadorInfo j)
+    {
+        return j != null && Estado == EstadoOnline.Jugando && !YoVivo && j.Vivo && j.id != MiId;
+    }
+
+    // Al pulsar el nombre de un jugador vivo en el marcador.
+    public void Espectar(ulong id)
+    {
+        if (!PuedeEspectar(Buscar(id)) || espectando == id) return;
+        espectando = id;
+        AplicarEspectado(true);
+    }
+
+    // Si estoy eliminado y no miro a nadie que siga vivo, paso al último en pie o,
+    // si quedan varios, a uno al azar.
+    void ComprobarEspectador()
+    {
+        if (Estado != EstadoOnline.Jugando || YoVivo) { espectando = SinEspectar; return; }
+        var actual = Buscar(espectando);
+        if (actual != null && actual.Vivo && actual.id != MiId) return;
+        var vivos = Jugadores.FindAll(j => j.Vivo && j.id != MiId);
+        if (vivos.Count == 0) return;   // nadie más vivo: se queda el último tablero visto
+        espectando = vivos[Random.Range(0, vivos.Count)].id;
+        AplicarEspectado(true);
+    }
+
+    void AplicarEspectado(bool instantaneo)
+    {
+        if (!EstaEspectando || gm == null || gm.Modo != ModoJuego.Supervivencia) return;
+        string celdas;
+        tableros.TryGetValue(espectando, out celdas);
+        gm.MostrarTableroAjeno(LeerCeldas(celdas), instantaneo);
+    }
+
+    static List<Vector2Int> LeerCeldas(string texto)
+    {
+        var lista = new List<Vector2Int>();
+        if (string.IsNullOrEmpty(texto)) return lista;
+        foreach (var parte in texto.Split(','))
+        {
+            int dos = parte.IndexOf(':');
+            if (dos <= 0) continue;
+            if (int.TryParse(parte.Substring(0, dos), NumberStyles.None, Inv, out int x) &&
+                int.TryParse(parte.Substring(dos + 1), NumberStyles.None, Inv, out int y))
+                lista.Add(new Vector2Int(x, y));
+        }
+        return lista;
+    }
+
+    // Solo deja pasar cifras, ':' y ',' para que un mensaje no pueda romper el protocolo.
+    static string LimpiarCeldas(string texto)
+    {
+        if (string.IsNullOrEmpty(texto)) return "";
+        var sb = new System.Text.StringBuilder();
+        foreach (char c in texto)
+            if ((c >= '0' && c <= '9') || c == ':' || c == ',') sb.Append(c);
+        return sb.Length > 4000 ? sb.ToString(0, 4000) : sb.ToString();
+    }
+
+    void EnviarTablero()
+    {
+        tableroPendiente = false;
+        proximoTablero = Time.time + IntervaloTablero;
+        if (Estado != EstadoOnline.Jugando || !YoVivo || gm == null || gm.Modo != ModoJuego.Supervivencia) return;
+        EnviarAlAnfitrion("TAB|" + Ronda + "|" + gm.CeldasConAgua());
+    }
+
+    // Anfitrión: agrupa los tableros que han cambiado y los manda a los eliminados.
+    void ReenviarTableros()
+    {
+        proximoReenvio = Time.time + IntervaloTablero;
+        var partes = new List<string>();
+        foreach (var id in tablerosCambiados)
+        {
+            string celdas;
+            if (tableros.TryGetValue(id, out celdas)) partes.Add(id.ToString(Inv) + "=" + celdas);
+        }
+        bool miroCambio = EstaEspectando && tablerosCambiados.Contains(espectando);
+        tablerosCambiados.Clear();
+        if (miroCambio) AplicarEspectado(false);
+        if (partes.Count == 0) return;
+        EnviarAEspectadores("TABS|" + Ronda + "|" + string.Join("/", partes.ToArray()));
+    }
+
     void Update()
     {
         // --- lado de cada jugador ---
@@ -207,9 +318,12 @@ public class Supervivencia : MonoBehaviour
             }
         }
 
+        if (tableroPendiente && Time.time >= proximoTablero) EnviarTablero();
+
         // --- lado del anfitrión ---
         if (EsAnfitrion)
         {
+            if (tablerosCambiados.Count > 0 && Time.time >= proximoReenvio) ReenviarTableros();
             if (rondaAbierta && (TodosTerminaron() || Time.time > limiteRonda)) CerrarRonda();
             if (tProximaRonda > 0f && Time.time >= tProximaRonda) { tProximaRonda = -1f; NuevaRonda(); }
             if (tFin > 0f && Time.time >= tFin) { tFin = -1f; TerminarPartida(); }
@@ -268,6 +382,8 @@ public class Supervivencia : MonoBehaviour
             if (j.vidas <= 0) j.rondaEliminado = Ronda;
         }
         EmitirJugadores();
+        // quien acaba de caer recibe enseguida todos los tableros para poder mirar
+        tablerosCambiados.UnionWith(tableros.Keys);
         string nombres = string.Join(", ", pierden.ToArray());
         string texto = pierden.Count == 0 ? Textos.En(Idioma.Espanol, "online.allSolved") : Textos.En(Idioma.Espanol, "online.loseLife", nombres);
         EnviarATodos("RESUL|" + Ronda + "|" + texto + "|" + (pierden.Count == 0 ? "OK" : "LOSE") + "|" + string.Join(",", pierden.ToArray()));
@@ -333,6 +449,30 @@ public class Supervivencia : MonoBehaviour
                 EmitirJugadores();
                 break;
 
+            case "TAB":     // un jugador vivo manda sus cubos (anfitrión)
+                if (!EsAnfitrion || p.Length < 3) break;
+                if (int.Parse(p[1], Inv) != Ronda) break;
+                var dueno = Buscar(emisor);
+                if (dueno == null || !dueno.Vivo) break;
+                tableros[emisor] = LimpiarCeldas(p[2]);
+                tablerosCambiados.Add(emisor);
+                break;
+
+            case "TABS":    // tableros de los jugadores vivos (solo llegan a los eliminados)
+                if (EsAnfitrion || p.Length < 3) break;
+                if (int.Parse(p[1], Inv) != Ronda) break;
+                bool cambioMirado = false;
+                foreach (var parte in p[2].Split('/'))
+                {
+                    int igual = parte.IndexOf('=');
+                    if (igual <= 0) continue;
+                    if (!ulong.TryParse(parte.Substring(0, igual), NumberStyles.None, Inv, out ulong idTablero)) continue;
+                    tableros[idTablero] = LimpiarCeldas(parte.Substring(igual + 1));
+                    if (idTablero == espectando) cambioMirado = true;
+                }
+                if (cambioMirado) AplicarEspectado(false);
+                break;
+
             case "JUG":     // lista de jugadores
                 Jugadores.Clear();
                 if (p.Length > 1 && p[1].Length > 0)
@@ -353,6 +493,7 @@ public class Supervivencia : MonoBehaviour
 #endif
                     Estado = EstadoOnline.Sala;
                 }
+                ComprobarEspectador();
                 break;
 
             case "RONDA":   // empieza una ronda
@@ -377,6 +518,10 @@ public class Supervivencia : MonoBehaviour
                 ui.CerrarMenus();
                 gm.CargarPuzle(puzle);
                 gm.Bloqueado = true;
+                tableros.Clear();
+                tablerosCambiados.Clear();
+                tableroPendiente = false;
+                ComprobarEspectador();
                 break;
 
             case "RESUL":   // fin de ronda
@@ -395,6 +540,7 @@ public class Supervivencia : MonoBehaviour
                 if (p.Length < 2) break;
                 Estado = EstadoOnline.Fin;
                 Fase = FaseRonda.Ninguna;
+                espectando = SinEspectar;
                 finalLegacy = p[1]; finalCodigo = p.Length > 2 ? p[2] : ""; finalNombre = p.Length > 3 ? p[3] : "";
                 if (finalCodigo == "TIE" || finalCodigo == "SOLO") int.TryParse(finalNombre, NumberStyles.Integer, Inv, out finalRonda);
                 if (finalCodigo.Length == 0 && p[1].StartsWith("¡Empate! Nadie sobrevive a la ronda ", System.StringComparison.Ordinal))
@@ -429,6 +575,10 @@ public class Supervivencia : MonoBehaviour
         rondaAbierta = false;
         tProximaRonda = -1f;
         tFin = -1f;
+        espectando = SinEspectar;
+        tableros.Clear();
+        tablerosCambiados.Clear();
+        tableroPendiente = false;
         if (gm != null) gm.Bloqueado = false;
     }
 
@@ -437,7 +587,7 @@ public class Supervivencia : MonoBehaviour
     // Red LAN: Netcode for GameObjects + Unity Transport (UDP directo, sin servicios externos)
     // =====================================================================
     const string Canal = "PuzleCultivos";
-    const string SalaLlena = "La sala está llena (máximo 4 jugadores).";
+    const string SalaLlena = "La sala está llena (máximo 20 jugadores).";
     const float TiempoConexion = 10f;
     NetworkManager nm;
     UnityTransport transporte;
@@ -466,7 +616,7 @@ public class Supervivencia : MonoBehaviour
         {
             NetworkTransport = transporte,
             EnableSceneManagement = false,   // todos están ya en la misma escena
-            ConnectionApproval = true,       // limita la sala a cuatro jugadores, incluido el anfitrión
+            ConnectionApproval = true,       // limita la sala a MaxJugadores, incluido el anfitrión
         };
         nm.ConnectionApprovalCallback = AprobarConexion;
         if (!eventosRegistrados)
@@ -674,7 +824,8 @@ public class Supervivencia : MonoBehaviour
         string msg;
         lector.ReadValueSafe(out msg);
         if (string.IsNullOrEmpty(msg)) return;
-        if (EsAnfitrion ? !(msg.StartsWith("HOLA|", System.StringComparison.Ordinal) || msg.StartsWith("HECHO|", System.StringComparison.Ordinal))
+        if (EsAnfitrion ? !(msg.StartsWith("HOLA|", System.StringComparison.Ordinal) || msg.StartsWith("HECHO|", System.StringComparison.Ordinal) ||
+                            msg.StartsWith("TAB|", System.StringComparison.Ordinal))
                          : emisor != NetworkManager.ServerClientId) return;
         try { Procesar(emisor, msg); }
         catch (System.Exception e) { Debug.LogWarning("Mensaje no válido (" + msg + "): " + e.Message); }
@@ -705,6 +856,15 @@ public class Supervivencia : MonoBehaviour
         else EnviarA(NetworkManager.ServerClientId, msg);
     }
 
+    // Solo el anfitrión: manda un mensaje a los jugadores eliminados que siguen conectados.
+    void EnviarAEspectadores(string msg)
+    {
+        if (nm == null || !nm.IsServer) return;
+        var conectados = new HashSet<ulong>(nm.ConnectedClientsIds);
+        foreach (var j in Jugadores)
+            if (!j.Vivo && !j.desconectado && j.id != MiId && conectados.Contains(j.id)) EnviarA(j.id, msg);
+    }
+
     void OnDestroy()
     {
         CerrarRed(true);
@@ -716,5 +876,6 @@ public class Supervivencia : MonoBehaviour
     public void Salir() { Reiniciar(); }
     void EnviarATodos(string msg) { Procesar(MiId, msg); }
     void EnviarAlAnfitrion(string msg) { Procesar(MiId, msg); }
+    void EnviarAEspectadores(string msg) { }
 #endif
 }
