@@ -265,7 +265,9 @@ public class Supervivencia : MonoBehaviour
         var sb = new System.Text.StringBuilder();
         foreach (char c in texto)
             if ((c >= '0' && c <= '9') || c == ':' || c == ',') sb.Append(c);
-        return sb.Length > 4000 ? sb.ToString(0, 4000) : sb.ToString();
+        // Los mapas de supervivencia tienen como máximo 11 × 9 casillas.
+        // 512 caracteres bastan para todas sus coordenadas y acotan cada mensaje.
+        return sb.Length > 512 ? sb.ToString(0, 512) : sb.ToString();
     }
 
     void EnviarTablero()
@@ -289,8 +291,10 @@ public class Supervivencia : MonoBehaviour
         bool miroCambio = EstaEspectando && tablerosCambiados.Contains(espectando);
         tablerosCambiados.Clear();
         if (miroCambio) AplicarEspectado(false);
-        if (partes.Count == 0) return;
-        EnviarAEspectadores("TABS|" + Ronda + "|" + string.Join("/", partes.ToArray()));
+        // Un mensaje por tablero evita exceder el límite de transporte al acumular
+        // cambios de muchos jugadores en una sala llena.
+        foreach (string parte in partes)
+            EnviarAEspectadores("TABS|" + Ronda + "|" + parte);
     }
 
     void Update()

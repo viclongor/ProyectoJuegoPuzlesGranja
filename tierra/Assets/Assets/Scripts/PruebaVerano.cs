@@ -49,6 +49,7 @@ sealed class PruebaVerano : MonoBehaviour
             ExtraIntegracion();
             CampanaExtra();
             Supervivencia();
+            TableroEspectador();
             Debug.Log("MUNDOS_TEST_OK 90");
             correcto = true;
         }
@@ -668,6 +669,23 @@ sealed class PruebaVerano : MonoBehaviour
             Ajustes.Guardar(); AudioJuego.Musica(pistaAnterior);
         }
         Debug.Log("AJUSTES_TEST_OK 3 idiomas, 7 pistas y 10 efectos");
+    }
+
+    void TableroEspectador()
+    {
+        Comprobar(Supervivencia.MaxJugadores == 20, "límite de 20 jugadores");
+        gm.CargarPuzle(new LevelData { mundo = Levels.Verano, cubos = 2, filas = new[] { ".A.#.", "....." } });
+        var celdas = new System.Collections.Generic.List<Vector2Int> { V(0, 0), V(0, 0), V(3, 1), V(99, 99) };
+        gm.MostrarTableroAjeno(celdas, true);
+        Comprobar(gm.CeldasConAgua() == "0:0" && gm.CubosRestantes == 1 && !gm.Ganado, "espectador ignora duplicados, rocas y coordenadas inválidas");
+        celdas.Clear();
+        gm.MostrarTableroAjeno(celdas, false);
+        Comprobar(gm.CeldasConAgua() == "" && gm.CubosRestantes == 2 && !gm.Ganado, "espectador actualiza la retirada de agua sin ganar");
+        var limpiar = typeof(Supervivencia).GetMethod("LimpiarCeldas", BindingFlags.Static | BindingFlags.NonPublic);
+        Comprobar(limpiar != null && (string)limpiar.Invoke(null, new object[] { "0:0|x,1:2" }) == "0:0,1:2", "el mensaje de espectador no altera el protocolo");
+        Comprobar(((string)limpiar.Invoke(null, new object[] { new string('1', 600) })).Length == 512, "el mensaje de espectador está limitado");
+        gm.VolverModoNormal();
+        Debug.Log("ESPECTADOR_TEST_OK");
     }
 
     static long FirmaAudio(AudioClip clip)

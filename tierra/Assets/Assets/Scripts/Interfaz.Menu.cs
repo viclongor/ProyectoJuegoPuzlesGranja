@@ -815,6 +815,8 @@ public partial class Interfaz
         float gap = u * 0.1f;
         n = Mathf.Max(1, n);
         cols = Mathf.Max(1, Mathf.FloorToInt((anchoUtil + gap) / (u * FichaMinima + gap)));
+        // En salas grandes no dejar que el marcador ocupe toda la zona del tablero.
+        cols = Mathf.Min(n, Mathf.Max(cols, Mathf.CeilToInt(n / 4f)));
         if (n <= cols)
         {
             cols = n; filas = 1;

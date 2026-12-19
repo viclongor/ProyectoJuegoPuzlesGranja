@@ -437,6 +437,9 @@ def ajustes_estaticos(scripts):
     comprobar('AudioClip.Create' in audio and 'PlayOneShot' in audio and 'fuenteA' in audio and 'fuenteB' in audio and 'Ajustes.VolumenGeneral' in audio, "audio sintetizado, efectos y mezcla de volúmenes")
     comprobar('FijarError("online.badCode")' in sup and 'FallarConexion("online.full")' in sup, "los errores LAN se traducen al cambiar idioma")
     comprobar('"RESUL|"' in sup and '"GANA|"' in sup and '"RONDA|"' in sup and '"HOLA|"' in sup and '"HECHO|"' in sup and '"JUG|"' in sup, "las claves del protocolo LAN no se traducen")
+    comprobar('MaxJugadores = 20' in sup and '"TAB|"' in sup and '"TABS|"' in sup and 'MostrarTableroAjeno' in gm, "salas de 20 y sincronización del espectador")
+    comprobar('foreach (string parte in partes)' in sup and 'sb.Length > 512' in sup, "los tableros se envían individualmente y tienen tamaño limitado")
+    comprobar('Mathf.CeilToInt(n / 4f)' in menu and 'PuedeEspectar' in menu, "marcador compacto y selección de jugador")
     for archivo in ('Textos', 'Ajustes', 'AudioJuego', 'Interfaz.Ajustes'):
         comprobar((scripts / (archivo + '.cs.meta')).is_file(), f"falta .meta de {archivo}")
 
