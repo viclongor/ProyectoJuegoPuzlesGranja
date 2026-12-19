@@ -12,6 +12,16 @@ sealed class PruebaLan : MonoBehaviour
     float tUnidos, inicioPuntos;
     string ultimoError;
 
+    // Con -lan-test la sala usa UDP directo en la red local en lugar de Unity Relay.
+    public static bool Activa
+    {
+        get
+        {
+            string modo = Argumento("-lan-test");
+            return modo == "host" || modo == "client";
+        }
+    }
+
     public static void Iniciar(Supervivencia sup)
     {
         string modo = Argumento("-lan-test");
@@ -108,8 +118,11 @@ sealed class PruebaLan : MonoBehaviour
         var codigo = sup.Jugadores.Find(j => j.nombre == "Codigo");
         var ip = sup.Jugadores.Find(j => j.nombre == "IP");
         puntosComprobados = true;
-        if (host == null || codigo == null || ip == null || host.puntos != 2 || codigo.puntos != 1 || ip.puntos != 0 || ip.vidas != 2)
-            Debug.LogError("LAN_TEST_ERROR puntuación o vidas no sincronizadas");
+        // Puntos según el tiempo que sobra: quien resuelve antes suma más; quien no lo resuelve suma 0 y sigue jugando.
+        if (host == null || codigo == null || ip == null || ip.puntos != 0 || !ip.Vivo || ip.estado != 2 ||
+            host.puntos < Supervivencia.PuntosMinimos || codigo.puntos < Supervivencia.PuntosMinimos || host.puntos < codigo.puntos ||
+            host.puntos > Supervivencia.PuntosMaximos)
+            Debug.LogError("LAN_TEST_ERROR puntuación no sincronizada");
         else Debug.Log("LAN_TEST_POINTS_OK " + nombre);
     }
 

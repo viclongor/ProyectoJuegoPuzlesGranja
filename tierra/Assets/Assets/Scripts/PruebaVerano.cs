@@ -703,6 +703,7 @@ sealed class PruebaVerano : MonoBehaviour
         tipo.GetProperty("EsAnfitrion").SetValue(sup, true, null);
         tipo.GetProperty("Estado").SetValue(sup, EstadoOnline.Jugando, null);
         tipo.GetProperty("Ronda").SetValue(sup, 1, null);
+        tipo.GetProperty("TiempoTotal").SetValue(sup, 20f, null);
         tipo.GetField("rondaAbierta", flags).SetValue(sup, true);
         sup.Jugadores.Clear();
         sup.Jugadores.Add(new JugadorInfo { id = 0, nombre = "Ana" });
@@ -712,11 +713,16 @@ sealed class PruebaVerano : MonoBehaviour
         procesar.Invoke(sup, new object[] { 1UL, "HECHO|1|1|8.0" });
         procesar.Invoke(sup, new object[] { 0UL, "HECHO|1|1|9.0" });
         procesar.Invoke(sup, new object[] { 1UL, "HECHO|1|1|8.0" });
-        Comprobar(sup.Jugadores.Find(j => j.id == 1).puntos == 2 && sup.Jugadores.Find(j => j.id == 0).puntos == 1,
-            "primer jugador suma 2, segundo suma 1 y mensajes duplicados no puntúan");
+        Comprobar(sup.Jugadores.Find(j => j.id == 1).puntos == 60 && sup.Jugadores.Find(j => j.id == 0).puntos == 55,
+            "los puntos dependen del tiempo que sobra y los mensajes duplicados no puntúan");
+        Comprobar(global::Supervivencia.PuntosPorTiempo(0f, 20f) == global::Supervivencia.PuntosMaximos &&
+                  global::Supervivencia.PuntosPorTiempo(20f, 20f) == global::Supervivencia.PuntosMinimos &&
+                  global::Supervivencia.PuntosPorTiempo(25f, 20f) == global::Supervivencia.PuntosMinimos,
+            "resolver al instante da el máximo y al límite el mínimo");
         tipo.GetMethod("CerrarRonda", flags).Invoke(sup, null);
-        Comprobar(sup.Jugadores.Find(j => j.id == 2).vidas == 2 && sup.Jugadores.Find(j => j.id == 2).puntos == 0,
-            "no resolver resta una vida y no da puntos");
+        Comprobar(sup.Jugadores.Find(j => j.id == 2).Vivo && sup.Jugadores.Find(j => j.id == 2).puntos == 0 &&
+                  sup.Jugadores.Find(j => j.id == 2).estado == 2,
+            "no resolver no da puntos y el jugador sigue en la partida");
         Comprobar((float)tipo.GetField("tProximaRonda", flags).GetValue(sup) > 0f, "continúa la partida antes del décimo puzle");
         tipo.GetProperty("Ronda").SetValue(sup, 10, null);
         tipo.GetMethod("CerrarRonda", flags).Invoke(sup, null);

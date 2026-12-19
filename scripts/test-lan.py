@@ -101,7 +101,7 @@ def main():
         if len(set(firmas)) != 1:
             raise RuntimeError(f"Los puzles no coinciden: {firmas}")
         esperar(procesos, lambda: all("LAN_TEST_POINTS_OK" in contenido(procesos[n][1]) for n in procesos), args.timeout)
-        print("LAN OK: anfitrión + 2 clientes; mismo puzle; puntos y vidas sincronizados.", flush=True)
+        print("LAN OK: anfitrión + 2 clientes; mismo puzle; puntos por tiempo sincronizados.", flush=True)
         return 0
     except Exception as error:
         print(f"LAN ERROR: {error}", file=sys.stderr)

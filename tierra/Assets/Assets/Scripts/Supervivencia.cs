@@ -2,22 +2,28 @@ using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 #if PUZLE_ONLINE
+using System.Threading.Tasks;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
+using Unity.Services.Authentication;
+using Unity.Services.Core;
+using Unity.Services.Multiplayer;
 #endif
 
-// Modo Supervivencia en LAN.
-//  - Un jugador crea una sala y comparte su código o IP; los demás se unen desde la misma red.
+// Modo multijugador online por puntos.
+//  - Un jugador crea una sala y comparte su código; los demás se unen desde cualquier red.
 //  - En cada ronda todos reciben el mismo puzle (lo genera el anfitrión) y tienen un tiempo límite.
-//  - Quien no lo resuelve a tiempo pierde una vida. Con 0 vidas queda eliminado.
-//  - Se juegan hasta diez rondas: 2 puntos al primero, 1 a los demás que resuelvan.
-//  - Gana quien tenga más puntos; si todos son eliminados, la partida termina antes.
+//  - Se juegan siempre diez rondas y no hay vidas: resolver el puzle da puntos según el tiempo que
+//    sobra (hasta PuntosMaximos; al límite, PuntosMinimos). No resolverlo a tiempo da 0 puntos.
+//  - Gana quien tenga más puntos al final.
 //  - Caben hasta MaxJugadores (20) por sala, contando al anfitrión.
-//  - Quien queda eliminado puede mirar el tablero de cualquier jugador vivo: cada jugador vivo
-//    manda sus cubos al anfitrión y este reenvía los tableros solo a los eliminados.
+//  - Quien entra con la partida empezada mira el tablero de los demás hasta la siguiente partida:
+//    cada jugador manda sus cubos al anfitrión y este reenvía los tableros a los espectadores.
 //
-// La conexión usa Netcode for GameObjects y Unity Transport directamente por UDP, sin servicios externos.
+// La conexión usa Netcode for GameObjects y Unity Transport a través de Unity Relay, con una sesión
+// de Lobby que da el código de la sala (paquete com.unity.services.multiplayer). Así nadie tiene que
+// abrir puertos del router. Las pruebas automáticas (-lan-test) siguen usando UDP directo en la LAN.
 // Los paquetes se declaran en Packages/manifest.json. El símbolo PUZLE_ONLINE se configura
 // en ProjectSettings y el script Editor/ActivarOnline.cs lo mantiene sincronizado.
 
@@ -25,13 +31,14 @@ public class JugadorInfo
 {
     public ulong id;
     public string nombre;
-    public int vidas = Supervivencia.VidasIniciales;
+    public bool espectador;       // entró con la partida empezada: mira hasta la siguiente
     public int puntos;
-    public int estado;            // 0 jugando, 1 resuelto, 2 falló esta ronda
+    public int estado;            // 0 jugando, 1 resuelto, 2 no lo resolvió esta ronda
     public float segundos;        // tiempo que tardó en resolver la ronda
-    public int rondaEliminado;
+    public int rondaEliminado;    // ronda en la que se fue o empezó a mirar
     public bool desconectado;
-    public bool Vivo { get { return vidas > 0 && !desconectado; } }
+    // Juega la ronda: no es espectador y sigue conectado.
+    public bool Vivo { get { return !espectador && !desconectado; } }
 }
 
 public enum EstadoOnline { Inactivo, Conectando, Sala, Jugando, Fin }
@@ -43,8 +50,9 @@ public class Supervivencia : MonoBehaviour
     public GameManager gm;
     public Interfaz ui;
 
-    public const int VidasIniciales = 3;
     public const int MaxJugadores = 20;
+    public const int PuntosMaximos = 100;   // resolverlo al instante
+    public const int PuntosMinimos = 10;    // resolverlo justo al final
     public const int TotalRondas = 10;
     public const float CuentaAtras = 3f;
 
@@ -54,6 +62,8 @@ public class Supervivencia : MonoBehaviour
     public string Codigo { get; private set; }
     public string Direccion { get; private set; }
     public bool TieneVariasDirecciones { get { return direcciones != null && direcciones.Length > 1; } }
+    // true solo en las pruebas automáticas (-lan-test): sala por IP en la red local en vez de Unity Relay.
+    public bool EsLan { get; private set; }
     public bool EsAnfitrion { get; private set; }
     public string Error
     {
@@ -66,7 +76,7 @@ public class Supervivencia : MonoBehaviour
         get
         {
             if (resultadoCodigo == "OK") return Textos.T("online.allSolved");
-            if (resultadoCodigo == "LOSE") return Textos.T("online.loseLife", resultadoNombres);
+            if (resultadoCodigo == "MISS") return Textos.T("online.missed", resultadoNombres);
             return resultadoLegacy ?? "";
         }
     }
@@ -127,7 +137,6 @@ public class Supervivencia : MonoBehaviour
     bool rondaAbierta;
     float limiteRonda, tProximaRonda = -1f, tFin = -1f;
     int semillaBase;
-    bool primerResuelto;
     readonly HashSet<ulong> tablerosCambiados = new HashSet<ulong>();
     float proximoReenvio;
 
@@ -189,6 +198,16 @@ public class Supervivencia : MonoBehaviour
         if (r.Length == 0) r = Textos.T("online.playerDefault");
         return r.Length > 12 ? r.Substring(0, 12) : r;
     }
+
+    // Puntos por resolver un puzle: cuanto más tiempo sobra, más puntos.
+    public static int PuntosPorTiempo(float segundos, float total)
+    {
+        if (total <= 0f) return PuntosMinimos;
+        float sobra = Mathf.Clamp01(1f - segundos / total);
+        return Mathf.Max(PuntosMinimos, Mathf.RoundToInt(PuntosMaximos * sobra));
+    }
+
+    public int MisPuntosRonda { get { return YoResolvi ? PuntosPorTiempo(MisSegundos, TiempoTotal) : 0; } }
 
     // =====================================================================
     // Llamadas desde el juego
@@ -352,7 +371,7 @@ public class Supervivencia : MonoBehaviour
     {
         if (!PuedeEmpezar) return;
         Jugadores.RemoveAll(j => j.desconectado);
-        foreach (var j in Jugadores) { j.vidas = VidasIniciales; j.puntos = 0; j.estado = 0; j.segundos = 0f; j.rondaEliminado = 0; }
+        foreach (var j in Jugadores) { j.espectador = false; j.puntos = 0; j.estado = 0; j.segundos = 0f; j.rondaEliminado = 0; }
         semillaBase = Random.Range(1, int.MaxValue / 2);
         Ronda = 0;
         tFin = -1f;
@@ -363,7 +382,6 @@ public class Supervivencia : MonoBehaviour
     {
         int ronda = Ronda + 1;
         var p = GeneradorPuzles.GenerarCompeticion(ronda, semillaBase + ronda * 7919);
-        primerResuelto = false;
         foreach (var j in Jugadores) { j.estado = 0; j.segundos = 0f; }
         EmitirJugadores();
         EnviarATodos("RONDA|" + ronda + "|" + p.cubos + "|" + p.tiempo.ToString("0.0", Inv) + "|" + p.mundo + "|" +
@@ -381,21 +399,18 @@ public class Supervivencia : MonoBehaviour
     void CerrarRonda()
     {
         rondaAbierta = false;
-        var pierden = new List<string>();
+        // Sin vidas: quien no lo resuelve a tiempo solo se queda sin puntos esta ronda.
+        var sinPuntos = new List<string>();
         foreach (var j in Jugadores)
         {
             if (!j.Vivo || j.estado == 1) continue;
             j.estado = 2;
-            j.vidas--;
-            pierden.Add(j.nombre);
-            if (j.vidas <= 0) j.rondaEliminado = Ronda;
+            sinPuntos.Add(j.nombre);
         }
         EmitirJugadores();
-        // quien acaba de caer recibe enseguida todos los tableros para poder mirar
-        tablerosCambiados.UnionWith(tableros.Keys);
-        string nombres = string.Join(", ", pierden.ToArray());
-        string texto = pierden.Count == 0 ? Textos.En(Idioma.Espanol, "online.allSolved") : Textos.En(Idioma.Espanol, "online.loseLife", nombres);
-        EnviarATodos("RESUL|" + Ronda + "|" + texto + "|" + (pierden.Count == 0 ? "OK" : "LOSE") + "|" + string.Join(",", pierden.ToArray()));
+        string nombres = string.Join(", ", sinPuntos.ToArray());
+        string texto = sinPuntos.Count == 0 ? Textos.En(Idioma.Espanol, "online.allSolved") : Textos.En(Idioma.Espanol, "online.missed", nombres);
+        EnviarATodos("RESUL|" + Ronda + "|" + texto + "|" + (sinPuntos.Count == 0 ? "OK" : "MISS") + "|" + string.Join(",", sinPuntos.ToArray()));
 
         int vivos = 0;
         foreach (var j in Jugadores) if (j.Vivo) vivos++;
@@ -421,7 +436,7 @@ public class Supervivencia : MonoBehaviour
     {
         var partes = new List<string>();
         foreach (var j in Jugadores)
-            partes.Add(j.id + "," + j.nombre + "," + j.vidas + "," + j.estado + "," + j.segundos.ToString("0.0", Inv) + "," +
+            partes.Add(j.id + "," + j.nombre + "," + (j.espectador ? 1 : 0) + "," + j.estado + "," + j.segundos.ToString("0.0", Inv) + "," +
                        j.rondaEliminado + "," + (j.desconectado ? 1 : 0) + "," + j.puntos);
         EnviarATodos("JUG|" + string.Join(";", partes.ToArray()));
     }
@@ -444,7 +459,7 @@ public class Supervivencia : MonoBehaviour
                     Jugadores.Add(nuevo);
                 }
                 nuevo.nombre = Limpiar(p[1]);
-                if (Estado == EstadoOnline.Jugando) { nuevo.vidas = 0; nuevo.rondaEliminado = Ronda; }  // llega tarde: mira
+                if (Estado == EstadoOnline.Jugando) { nuevo.espectador = true; nuevo.rondaEliminado = Ronda; }  // llega tarde: mira
                 EmitirJugadores();
                 break;
 
@@ -457,12 +472,9 @@ public class Supervivencia : MonoBehaviour
                 if ((p[2] != "0" && p[2] != "1") || !float.TryParse(p[3], NumberStyles.Float, Inv, out segundos) ||
                     float.IsNaN(segundos) || float.IsInfinity(segundos) || segundos < 0f) break;
                 jug.estado = p[2] == "1" ? 1 : 2;
-                if (jug.estado == 1)
-                {
-                    jug.puntos += primerResuelto ? 1 : 2;
-                    primerResuelto = true;
-                }
                 jug.segundos = segundos;
+                // cuanto antes lo resuelva, más puntos (según el tiempo que le sobra)
+                if (jug.estado == 1) jug.puntos += PuntosPorTiempo(segundos, TiempoTotal);
                 EmitirJugadores();
                 break;
 
@@ -499,7 +511,7 @@ public class Supervivencia : MonoBehaviour
                         if (c.Length < 7) continue;
                         Jugadores.Add(new JugadorInfo
                         {
-                            id = ulong.Parse(c[0], Inv), nombre = c[1], vidas = int.Parse(c[2], Inv), estado = int.Parse(c[3], Inv),
+                            id = ulong.Parse(c[0], Inv), nombre = c[1], espectador = c[2] == "1", estado = int.Parse(c[3], Inv),
                             segundos = float.Parse(c[4], Inv), rondaEliminado = int.Parse(c[5], Inv), desconectado = c[6] == "1",
                             puntos = c.Length > 7 ? int.Parse(c[7], Inv) : 0,
                         });
@@ -548,8 +560,6 @@ public class Supervivencia : MonoBehaviour
                 resultadoLegacy = p[2]; resultadoCodigo = p.Length > 3 ? p[3] : "";
                 resultadoNombres = p.Length > 4 ? p[4].Replace(",", ", ") : "";
                 if (resultadoCodigo.Length == 0 && p[2] == Textos.En(Idioma.Espanol, "online.allSolved")) resultadoCodigo = "OK";
-                if (resultadoCodigo.Length == 0 && p[2].StartsWith("Pierden una vida: ", System.StringComparison.Ordinal))
-                { resultadoCodigo = "LOSE"; resultadoNombres = p[2].Substring("Pierden una vida: ".Length); }
                 AudioJuego.Reproducir(Sonido.FinRonda);
                 gm.Bloqueado = true;
                 break;
@@ -582,6 +592,7 @@ public class Supervivencia : MonoBehaviour
         direcciones = new string[0];
         indiceDireccion = 0;
         EsAnfitrion = false;
+        EsLan = false;
         Ronda = 0;
         MiId = 0;
         YoResolvi = false;
@@ -602,16 +613,23 @@ public class Supervivencia : MonoBehaviour
 
 #if PUZLE_ONLINE
     // =====================================================================
-    // Red LAN: Netcode for GameObjects + Unity Transport (UDP directo, sin servicios externos)
+    // Red: Netcode for GameObjects + Unity Transport.
+    //  - Partidas normales: sesión de Unity (Lobby + Relay). El código de la sala es el de la sesión
+    //    y el tráfico pasa por los servidores de Relay, así que funciona por Internet sin abrir puertos.
+    //  - Pruebas automáticas (-lan-test): UDP directo en la red local, sin servicios externos.
     // =====================================================================
     const string Canal = "PuzleCultivos";
     const string SalaLlena = "La sala está llena (máximo 20 jugadores).";
     const float TiempoConexion = 10f;
+    const float TiempoServicios = 25f;   // margen para iniciar sesión en Unity y entrar en la sala
     NetworkManager nm;
     UnityTransport transporte;
     readonly HashSet<ulong> aprobados = new HashSet<ulong>();
     bool registrado, holaEnviado, conectadoAntes, eventosRegistrados, aprobadoCliente;
     float inicioConexion, proximoHola;
+    ISession sesion;
+    int intento;            // invalida las operaciones asíncronas que el jugador ha cancelado
+    static Task inicioServicios;
 
     void AsegurarNetworkManager()
     {
@@ -626,6 +644,7 @@ public class Supervivencia : MonoBehaviour
         else
         {
             var go = new GameObject("NetworkManager");
+            DontDestroyOnLoad(go);
             transporte = go.AddComponent<UnityTransport>();
             nm = go.AddComponent<NetworkManager>();
         }
@@ -646,16 +665,170 @@ public class Supervivencia : MonoBehaviour
         }
     }
 
+    // Inicia Unity Services y una sesión anónima (sin cuentas). Se hace una sola vez por ejecución.
+    static Task IniciarServicios()
+    {
+        if (inicioServicios == null || inicioServicios.IsFaulted || inicioServicios.IsCanceled)
+            inicioServicios = IniciarServiciosAsync();
+        return inicioServicios;
+    }
+
+    static async Task IniciarServiciosAsync()
+    {
+        if (UnityServices.State != ServicesInitializationState.Initialized)
+        {
+            var opciones = new InitializationOptions();
+            // Un perfil distinto en cada ejecución permite abrir dos copias del juego en el mismo equipo.
+            opciones.SetProfile("p" + System.Guid.NewGuid().ToString("N").Substring(0, 16));
+            await UnityServices.InitializeAsync(opciones);
+        }
+        if (!AuthenticationService.Instance.IsSignedIn)
+            await AuthenticationService.Instance.SignInAnonymouslyAsync();
+    }
+
+    static string Explicar(System.Exception e)
+    {
+        while (e.InnerException != null) e = e.InnerException;
+        string texto = string.IsNullOrEmpty(e.Message) ? e.GetType().Name : e.Message.Replace('\n', ' ').Trim();
+        return texto.Length > 160 ? texto.Substring(0, 160) + "..." : texto;
+    }
+
+    // Los códigos de sesión solo tienen letras y cifras; se ignoran espacios y guiones.
+    static string NormalizarCodigo(string entrada)
+    {
+        if (string.IsNullOrEmpty(entrada)) return null;
+        var sb = new System.Text.StringBuilder();
+        foreach (char c in entrada.Trim().ToUpperInvariant())
+        {
+            if (c == ' ' || c == '-') continue;
+            if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return null;
+            sb.Append(c);
+        }
+        return sb.Length >= 4 && sb.Length <= 16 ? sb.ToString() : null;
+    }
+
     public void CrearSala(string nombre)
     {
         if (Estado != EstadoOnline.Inactivo) return;
         LimpiarError();
         miNombre = Limpiar(nombre);
+        if (PruebaLan.Activa) CrearSalaLan();
+        else CrearSalaOnline();
+    }
+
+    public void Unirse(string codigo, string nombre)
+    {
+        if (Estado != EstadoOnline.Inactivo) return;
+        LimpiarError();
+        if (PruebaLan.Activa) { miNombre = Limpiar(nombre); UnirseLan(codigo); return; }
+        string limpio = NormalizarCodigo(codigo);
+        if (limpio == null)
+        {
+            FijarError("online.badCode");
+            return;
+        }
+        miNombre = Limpiar(nombre);
+        UnirseOnline(limpio);
+    }
+
+    async void CrearSalaOnline()
+    {
+        int mio = ++intento;
+        EsAnfitrion = true;
+        EsLan = false;
+        Estado = EstadoOnline.Conectando;
+        try
+        {
+            AsegurarNetworkManager();
+            aprobados.Clear();
+            await IniciarServicios();
+            if (mio != intento) return;
+            var opciones = new SessionOptions { MaxPlayers = MaxJugadores, IsPrivate = true }.WithRelayNetwork();
+            var nueva = await MultiplayerService.Instance.CreateSessionAsync(opciones);
+            if (mio != intento) { CerrarSesion(nueva); return; }
+            sesion = nueva;
+            // La sesión arranca el anfitrión a través de Relay; se espera a que escuche.
+            float limite = Time.realtimeSinceStartup + TiempoConexion;
+            while (!nm.IsHost && Time.realtimeSinceStartup < limite) await Task.Delay(100);
+            if (mio != intento) return;
+            if (!nm.IsHost) throw new System.Exception(Textos.T("online.relayNoHost"));
+            RegistrarMensajes();
+            MiId = nm.LocalClientId;
+            Codigo = sesion.Code;
+            Direccion = "";
+            Jugadores.Clear();
+            Jugadores.Add(new JugadorInfo { id = MiId, nombre = miNombre });
+            Estado = EstadoOnline.Sala;
+            EmitirJugadores();
+        }
+        catch (System.Exception e)
+        {
+            if (mio != intento) return;
+            Debug.LogWarning("No se pudo crear la sala online: " + e);
+            if (e.Message == "online.closing") FallarConexion("online.closing");
+            else FallarConexion("online.relayCreateFail", Explicar(e));
+        }
+    }
+
+    async void UnirseOnline(string codigo)
+    {
+        int mio = ++intento;
+        EsAnfitrion = false;
+        EsLan = false;
+        aprobadoCliente = false;
+        holaEnviado = false;
+        conectadoAntes = false;
+        proximoHola = 0f;
+        // mientras se inicia sesión y se busca la sala, la cuenta atrás de conexión espera
+        inicioConexion = Time.realtimeSinceStartup + TiempoServicios;
+        Codigo = codigo;
+        Direccion = "";
+        Jugadores.Clear();
+        Estado = EstadoOnline.Conectando;
+        try
+        {
+            AsegurarNetworkManager();
+            await IniciarServicios();
+            if (mio != intento) return;
+            var nueva = await MultiplayerService.Instance.JoinSessionByCodeAsync(codigo);
+            if (mio != intento) { CerrarSesion(nueva); return; }
+            sesion = nueva;
+            if (!string.IsNullOrEmpty(sesion.Code)) Codigo = sesion.Code;
+            RegistrarMensajes();
+            inicioConexion = Time.realtimeSinceStartup;
+        }
+        catch (System.Exception e)
+        {
+            if (mio != intento) return;
+            Debug.LogWarning("No se pudo entrar en la sala online: " + e);
+            if (e.Message == "online.closing") FallarConexion("online.closing");
+            else FallarConexion("online.relayJoinFail", Explicar(e));
+        }
+    }
+
+    async void CerrarSesion(ISession s)
+    {
+        if (s == null) return;
+        try
+        {
+            if (s.IsHost) await s.AsHost().DeleteAsync();
+            else await s.LeaveAsync();
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("No se pudo cerrar la sesión online: " + Explicar(e));
+        }
+    }
+
+    // ---------- LAN directa (solo pruebas automáticas) ----------
+    void CrearSalaLan()
+    {
         try
         {
             AsegurarNetworkManager();
             transporte.SetConnectionData("0.0.0.0", RedLan.Puerto, "0.0.0.0");
             EsAnfitrion = true;
+            EsLan = true;
             aprobados.Clear();
             if (!nm.StartHost()) throw new System.Exception("online.portBusy");
             RegistrarMensajes();
@@ -676,21 +849,19 @@ public class Supervivencia : MonoBehaviour
         }
     }
 
-    public void Unirse(string codigo, string nombre)
+    void UnirseLan(string codigo)
     {
-        if (Estado != EstadoOnline.Inactivo) return;
-        LimpiarError();
         if (!RedLan.IntentarDireccion(codigo, out string ip))
         {
             FijarError("online.badCode");
             return;
         }
-        miNombre = Limpiar(nombre);
         try
         {
             AsegurarNetworkManager();
             transporte.SetConnectionData(ip, RedLan.Puerto, "0.0.0.0");
             EsAnfitrion = false;
+            EsLan = true;
             aprobadoCliente = false;
             holaEnviado = false;
             conectadoAntes = false;
@@ -729,6 +900,7 @@ public class Supervivencia : MonoBehaviour
 
     public void Salir()
     {
+        intento++;
         CerrarRed(true);
         Reiniciar();
         LimpiarError();
@@ -742,11 +914,18 @@ public class Supervivencia : MonoBehaviour
         conectadoAntes = false;
         aprobadoCliente = false;
         if (apagar && nm != null && nm.IsListening && !nm.ShutdownInProgress) nm.Shutdown();
+        if (sesion != null)
+        {
+            var anterior = sesion;
+            sesion = null;
+            CerrarSesion(anterior);
+        }
     }
 
     void FallarConexion(string clave, params object[] valores)
     {
         bool estabaJugando = Estado == EstadoOnline.Jugando || Estado == EstadoOnline.Fin;
+        intento++;
         CerrarRed(true);
         Reiniciar();
         FijarError(clave, valores);
@@ -773,7 +952,8 @@ public class Supervivencia : MonoBehaviour
             }
             if (Time.realtimeSinceStartup - inicioConexion >= TiempoConexion)
             {
-                FallarConexion("online.timeoutConnect", RedLan.Puerto);
+                if (EsLan) FallarConexion("online.timeoutConnect", RedLan.Puerto);
+                else FallarConexion("online.relayTimeout");
             }
         }
     }
@@ -782,6 +962,7 @@ public class Supervivencia : MonoBehaviour
     {
         if (EsAnfitrion || id != nm.LocalClientId) return;
         MiId = id;
+        RegistrarMensajes();
         conectadoAntes = true;
         aprobadoCliente = true;
         proximoHola = 0f;
@@ -805,7 +986,8 @@ public class Supervivencia : MonoBehaviour
     void AlFallarTransporte()
     {
         if (Estado == EstadoOnline.Inactivo) return;
-        if (EsAnfitrion) FallarConexion("online.transportHost", RedLan.Puerto);
+        if (!EsLan) FallarConexion(EsAnfitrion ? "online.hostClosed" : "online.lost");
+        else if (EsAnfitrion) FallarConexion("online.transportHost", RedLan.Puerto);
         else FallarConexion("online.transportClient", RedLan.Puerto);
     }
 
@@ -833,6 +1015,8 @@ public class Supervivencia : MonoBehaviour
             FallarConexion("online.full");
         else if (aprobadoCliente)
             FallarConexion("online.lost");
+        else if (!EsLan)
+            FallarConexion("online.relayTimeout");
         else
             FallarConexion("online.joinCheck");
     }

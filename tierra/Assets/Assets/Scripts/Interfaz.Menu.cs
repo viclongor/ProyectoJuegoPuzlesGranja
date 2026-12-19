@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // Menú principal, pantallas del modo Supervivencia LAN (crear sala, unirse, sala de espera,
-// final) y el marcador de la partida (tiempo, vidas y jugadores).
+// final) y el marcador de la partida (tiempo, puntos y jugadores).
 public partial class Interfaz
 {
     public Supervivencia sup;
@@ -344,36 +344,25 @@ public partial class Interfaz
         GUI.matrix = prev;
     }
 
-    Texture2D logoHorta;
-    bool logoHortaCargado;
-
+    // El menú ya no muestra el emblema redondo: solo el nombre, el lema y los cultivos.
     void DibujarHeroMenu(Rect r, bool horizontal)
     {
-        if (!logoHortaCargado)
-        {
-            logoHorta = Resources.Load<Texture2D>("LogoHorta");
-            logoHortaCargado = true;
-        }
         float margen = u * 0.3f;
         if (horizontal)
         {
             Color kicker = new Color(MenuDorado.r, MenuDorado.g, MenuDorado.b, 0.75f + 0.25f * Mathf.Sin(Time.time * 2.2f));
-            Texto(new Rect(r.x + margen, r.y + u * 0.38f, r.width - 2f * margen, u * 0.3f), Textos.T("menu.kicker"), u * 0.22f, kicker, TextAnchor.MiddleCenter, true, false);
-            DibujarNombreLogo(new Rect(r.x + margen, r.y + u * 0.8f, r.width - 2f * margen, u * 0.85f), u * 0.76f, TextAnchor.MiddleCenter);
-            Texto(new Rect(r.x + margen, r.y + u * 1.72f, r.width - 2f * margen, u * 0.7f), Textos.T("menu.tagline"), u * 0.27f, MenuSuave, TextAnchor.MiddleCenter, false, false);
-            float tam = Mathf.Min(r.width - 2f * margen, u * 2.25f);
-            DibujarEmblema(new Rect(r.center.x - tam / 2f, r.y + u * 2.55f, tam, tam));
-            DibujarCultivosMenu(r.center.x, r.y + u * 6.35f, u * 1.0f, u * 1.1f);
+            Texto(new Rect(r.x + margen, r.y + u * 0.9f, r.width - 2f * margen, u * 0.3f), Textos.T("menu.kicker"), u * 0.22f, kicker, TextAnchor.MiddleCenter, true, false);
+            DibujarNombreLogo(new Rect(r.x + margen, r.y + u * 1.4f, r.width - 2f * margen, u * 0.85f), u * 0.76f, TextAnchor.MiddleCenter);
+            Texto(new Rect(r.x + margen, r.y + u * 2.4f, r.width - 2f * margen, u * 0.7f), Textos.T("menu.tagline"), u * 0.27f, MenuSuave, TextAnchor.MiddleCenter, false, false);
+            DibujarCultivosMenu(r.center.x, r.y + u * 5.6f, u * 1.2f, u * 1.3f);
             Texto(new Rect(r.x + margen, r.yMax - u * 0.85f, r.width - 2f * margen, u * 0.4f), Textos.T("menu.stats"), u * 0.26f, MenuDorado, TextAnchor.MiddleCenter, true, false);
         }
         else
         {
-            float tam = Mathf.Min(u * 1.7f, r.height - u * 0.4f);
-            DibujarEmblema(new Rect(r.x + u * 0.25f, r.center.y - tam / 2f, tam, tam));
-            float x = r.x + u * 0.35f + tam, ancho = Mathf.Max(1f, r.xMax - margen - x);
-            DibujarNombreLogo(new Rect(x, r.y + u * 0.38f, ancho, u * 0.72f), u * 0.64f, TextAnchor.MiddleLeft);
-            Texto(new Rect(x, r.y + u * 1.0f, ancho, u * 0.55f), Textos.T("menu.tagline"), u * 0.25f, MenuSuave, TextAnchor.MiddleLeft, false, false);
-            DibujarCultivosMenu(x + ancho * 0.5f, r.y + u * 2.13f, u * 0.48f, u * 0.62f);
+            float x = r.x + margen, ancho = Mathf.Max(1f, r.width - 2f * margen);
+            DibujarNombreLogo(new Rect(x, r.y + u * 0.3f, ancho, u * 0.72f), u * 0.64f, TextAnchor.MiddleCenter);
+            Texto(new Rect(x, r.y + u * 0.95f, ancho, u * 0.55f), Textos.T("menu.tagline"), u * 0.25f, MenuSuave, TextAnchor.MiddleCenter, false, false);
+            DibujarCultivosMenu(r.center.x, r.y + u * 2.13f, u * 0.48f, u * 0.62f);
         }
     }
 
@@ -387,15 +376,6 @@ public partial class Interfaz
             Texture ico = i == 1 ? SpriteFactory.IcoCubo : (i == 0 ? SpriteFactory.Maduro.texture : SpriteFactory.Girasol.texture);
             Icono(new Rect(cx - lado / 2f, baseY - lado - salto, lado, lado), ico, Color.white);
         }
-    }
-
-    // El emblema flota y "respira" despacio.
-    void DibujarEmblema(Rect r)
-    {
-        r = Escalar(r, 1f + 0.025f * Mathf.Sin(Time.time * 1.3f));
-        r.y += Mathf.Sin(Time.time * 1.8f) * u * 0.07f;
-        if (logoHorta != null) Icono(r, logoHorta, Color.white);
-        else Icono(r, SpriteFactory.Maduro.texture, Color.white);
     }
 
     // Ajustar el nombre a una sola línea evita recortes en pantallas estrechas.
@@ -589,14 +569,19 @@ public partial class Interfaz
                 new Color(1f, 0.9f, 0.5f, 0.12f * Mathf.Sin(barrido * Mathf.PI)));
         Texto(rc, string.Join(" ", System.Array.ConvertAll(codigo.ToCharArray(), c => c.ToString())), u * 0.6f, new Color(1f, 0.88f, 0.4f));
         y += u * 1.08f;
-        string ip = string.IsNullOrEmpty(sup.Direccion) ? "..." : sup.Direccion;
-        string info = "IP: " + ip + " · UDP " + RedLan.Puerto;
-        if (RedLan.EsLoopback(sup.Direccion)) info += Textos.T("online.loopback");
+        string info;
+        if (sup.EsLan)
+        {
+            string ip = string.IsNullOrEmpty(sup.Direccion) ? "..." : sup.Direccion;
+            info = "IP: " + ip + " · UDP " + RedLan.Puerto;
+            if (RedLan.EsLoopback(sup.Direccion)) info += Textos.T("online.loopback");
+        }
+        else info = Textos.T("online.shareCode");
         Texto(new Rect(x, y, ancho, u * 0.35f), info, u * 0.25f, MarronTexto, TextAnchor.MiddleCenter, false, false);
         y += u * 0.42f;
 
-        bool otra = sup.EsAnfitrion && sup.TieneVariasDirecciones;
-        int botones = otra ? 3 : 2;
+        bool otra = sup.EsLan && sup.EsAnfitrion && sup.TieneVariasDirecciones;
+        int botones = sup.EsLan ? (otra ? 3 : 2) : 1;
         float bw = (ancho - (botones - 1) * u * 0.15f) / botones;
         for (int i = 0; i < botones; i++)
         {
@@ -783,16 +768,14 @@ public partial class Interfaz
         Caja(rr, new Color(0f, 0f, 0f, 0.3f));
         Texto(rr, seg + " s", u * 0.55f * latido, cr);
 
-        // vidas y cubos
+        // puntos y cubos (el online no tiene vidas: puntúa la rapidez)
         var yo = sup.Yo;
-        int vidas = yo != null ? yo.vidas : 0;
-        float tc = u * 0.42f;
-        float xv = panel.xMax - u * 0.25f - 3f * tc - 2f * u * 0.05f;
-        for (int i = 0; i < Supervivencia.VidasIniciales; i++)
-            Icono(new Rect(xv + i * (tc + u * 0.05f), panel.y + u * 0.3f, tc, tc),
-                i < vidas ? SpriteFactory.IcoCorazon : SpriteFactory.IcoCorazonVacio, Color.white);
+        float wp = u * 1.9f;
+        Rect rPuntos = new Rect(panel.xMax - u * 0.25f - wp, panel.y + u * 0.1f, wp, u * 0.8f);
+        Caja(rPuntos, new Color(0f, 0f, 0f, 0.3f));
+        Texto(rPuntos, Textos.T("online.pointsShort", yo != null ? yo.puntos : 0), u * 0.36f, new Color(1f, 0.88f, 0.4f));
         float cw = u * 1.6f;
-        Rect rCubos = new Rect(xv - cw - u * 0.15f, panel.y + u * 0.1f, cw, u * 0.8f);
+        Rect rCubos = new Rect(rPuntos.x - cw - u * 0.15f, panel.y + u * 0.1f, cw, u * 0.8f);
         Contador(rCubos, SpriteFactory.IcoCubo, "×" + gm.CubosRestantes, pulsoCubos, pulsoError);
 
         // jugadores: una fila si caben; si no (hasta 20), varias filas centradas
@@ -877,11 +860,7 @@ public partial class Interfaz
         float wNombre = rc.width - u * 0.55f, tamNombre = u * 0.24f;
         Texto(new Rect(rc.x + u * 0.1f, rc.y + u * 0.02f, wNombre, rc.height * 0.5f), Recortar(j.nombre, wNombre, tamNombre, true), tamNombre, txt,
             TextAnchor.MiddleLeft, true, false);
-        float tc = rc.height * 0.36f;
-        for (int i = 0; i < Supervivencia.VidasIniciales; i++)
-            Icono(new Rect(rc.x + u * 0.1f + i * (tc + 2f), rc.y + rc.height * 0.55f, tc, tc),
-                i < j.vidas ? SpriteFactory.IcoCorazon : SpriteFactory.IcoCorazonVacio, new Color(1f, 1f, 1f, a));
-        Texto(new Rect(rc.x + rc.width * 0.49f, rc.y + rc.height * 0.53f, rc.width * 0.32f, rc.height * 0.42f), Textos.T("online.pointsShort", j.puntos), u * 0.18f, txt, TextAnchor.MiddleRight, true, false);
+        Texto(new Rect(rc.x + u * 0.1f, rc.y + rc.height * 0.53f, rc.width * 0.7f, rc.height * 0.42f), Textos.T("online.pointsShort", j.puntos), u * 0.2f, txt, TextAnchor.MiddleLeft, true, false);
         // estado en esta ronda
         Rect re = new Rect(rc.xMax - rc.height * 0.62f, rc.y + rc.height * 0.19f, rc.height * 0.55f, rc.height * 0.55f);
         if (!j.Vivo) Texto(re, "×", u * 0.4f, new Color(0.4f, 0.3f, 0.25f, 0.8f));
@@ -936,7 +915,7 @@ public partial class Interfaz
                 var mirado = sup.Espectado;
                 aviso = mirado != null ? Textos.T("online.spectating", mirado.nombre) : Textos.T("online.eliminated");
             }
-            else if (sup.YoResolvi) { aviso = Textos.T("online.resolved", Textos.Numero(sup.MisSegundos)); color = new Color(0.2f, 0.45f, 0.15f, 0.92f); }
+            else if (sup.YoResolvi) { aviso = Textos.T("online.resolved", Textos.Numero(sup.MisSegundos), sup.MisPuntosRonda); color = new Color(0.2f, 0.45f, 0.15f, 0.92f); }
             else { aviso = Textos.T("online.timeout"); color = new Color(0.6f, 0.16f, 0.12f, 0.92f); }
         }
         else if (sup.Fase == FaseRonda.Resultados)
