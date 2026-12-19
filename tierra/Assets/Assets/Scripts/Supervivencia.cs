@@ -11,7 +11,8 @@ using Unity.Netcode.Transports.UTP;
 //  - Un jugador crea una sala y comparte su código o IP; los demás se unen desde la misma red.
 //  - En cada ronda todos reciben el mismo puzle (lo genera el anfitrión) y tienen un tiempo límite.
 //  - Quien no lo resuelve a tiempo pierde una vida. Con 0 vidas queda eliminado.
-//  - Gana el último que sigue vivo (si juegas solo, se cuenta hasta qué ronda llegas).
+//  - Se juegan hasta diez rondas: 2 puntos al primero, 1 a los demás que resuelvan.
+//  - Gana quien tenga más puntos; si todos son eliminados, la partida termina antes.
 //  - Caben hasta MaxJugadores (20) por sala, contando al anfitrión.
 //  - Quien queda eliminado puede mirar el tablero de cualquier jugador vivo: cada jugador vivo
 //    manda sus cubos al anfitrión y este reenvía los tableros solo a los eliminados.
@@ -25,6 +26,7 @@ public class JugadorInfo
     public ulong id;
     public string nombre;
     public int vidas = Supervivencia.VidasIniciales;
+    public int puntos;
     public int estado;            // 0 jugando, 1 resuelto, 2 falló esta ronda
     public float segundos;        // tiempo que tardó en resolver la ronda
     public int rondaEliminado;
@@ -43,6 +45,7 @@ public class Supervivencia : MonoBehaviour
 
     public const int VidasIniciales = 3;
     public const int MaxJugadores = 20;
+    public const int TotalRondas = 10;
     public const float CuentaAtras = 3f;
 
     // ---------- Estado visible para la interfaz ----------
@@ -72,6 +75,7 @@ public class Supervivencia : MonoBehaviour
         get
         {
             if (finalCodigo == "WIN") return Textos.T("online.winner", finalNombre);
+            if (finalCodigo == "TIEPTS") return Textos.T("online.tiePoints");
             if (finalCodigo == "TIE") return Textos.T("online.tie", finalRonda);
             if (finalCodigo == "SOLO") return Textos.T("online.soloResult", finalRonda);
             return finalLegacy ?? "";
@@ -122,7 +126,8 @@ public class Supervivencia : MonoBehaviour
     // solo anfitrión
     bool rondaAbierta;
     float limiteRonda, tProximaRonda = -1f, tFin = -1f;
-    int jugadoresAlEmpezar, semillaBase;
+    int semillaBase;
+    bool primerResuelto;
     readonly HashSet<ulong> tablerosCambiados = new HashSet<ulong>();
     float proximoReenvio;
 
@@ -347,8 +352,7 @@ public class Supervivencia : MonoBehaviour
     {
         if (!PuedeEmpezar) return;
         Jugadores.RemoveAll(j => j.desconectado);
-        foreach (var j in Jugadores) { j.vidas = VidasIniciales; j.estado = 0; j.segundos = 0f; j.rondaEliminado = 0; }
-        jugadoresAlEmpezar = Jugadores.Count;
+        foreach (var j in Jugadores) { j.vidas = VidasIniciales; j.puntos = 0; j.estado = 0; j.segundos = 0f; j.rondaEliminado = 0; }
         semillaBase = Random.Range(1, int.MaxValue / 2);
         Ronda = 0;
         tFin = -1f;
@@ -358,7 +362,8 @@ public class Supervivencia : MonoBehaviour
     void NuevaRonda()
     {
         int ronda = Ronda + 1;
-        var p = GeneradorPuzles.Generar(ronda, semillaBase + ronda * 7919);
+        var p = GeneradorPuzles.GenerarCompeticion(ronda, semillaBase + ronda * 7919);
+        primerResuelto = false;
         foreach (var j in Jugadores) { j.estado = 0; j.segundos = 0f; }
         EmitirJugadores();
         EnviarATodos("RONDA|" + ronda + "|" + p.cubos + "|" + p.tiempo.ToString("0.0", Inv) + "|" + p.mundo + "|" +
@@ -394,21 +399,21 @@ public class Supervivencia : MonoBehaviour
 
         int vivos = 0;
         foreach (var j in Jugadores) if (j.Vivo) vivos++;
-        bool fin = jugadoresAlEmpezar > 1 ? vivos <= 1 : vivos == 0;
+        bool fin = Ronda >= TotalRondas || vivos == 0;
         if (fin) tFin = Time.time + 3f;
         else tProximaRonda = Time.time + 3.5f;
     }
 
     void TerminarPartida()
     {
-        var vivos = Jugadores.FindAll(j => j.Vivo);
-        string texto, codigo, dato;
-        if (jugadoresAlEmpezar > 1 && vivos.Count == 1)
-        { codigo = "WIN"; dato = vivos[0].nombre; texto = Textos.En(Idioma.Espanol, "online.winner", dato); }
-        else if (jugadoresAlEmpezar > 1)
-        { codigo = "TIE"; dato = Ronda.ToString(Inv); texto = Textos.En(Idioma.Espanol, "online.tie", Ronda); }
-        else
-        { codigo = "SOLO"; dato = Ronda.ToString(Inv); texto = Textos.En(Idioma.Espanol, "online.soloResult", Ronda); }
+        // Los puntos deciden la clasificación, también para quienes fueron eliminados.
+        var participantes = new List<JugadorInfo>(Jugadores);
+        int maximo = -1;
+        foreach (var j in participantes) maximo = Mathf.Max(maximo, j.puntos);
+        var ganadores = participantes.FindAll(j => j.puntos == maximo);
+        string codigo = ganadores.Count == 1 ? "WIN" : "TIEPTS";
+        string dato = ganadores.Count == 1 ? ganadores[0].nombre : "";
+        string texto = Textos.En(Idioma.Espanol, ganadores.Count == 1 ? "online.winner" : "online.tiePoints", dato);
         EnviarATodos("GANA|" + texto + "|" + codigo + "|" + dato);
     }
 
@@ -417,7 +422,7 @@ public class Supervivencia : MonoBehaviour
         var partes = new List<string>();
         foreach (var j in Jugadores)
             partes.Add(j.id + "," + j.nombre + "," + j.vidas + "," + j.estado + "," + j.segundos.ToString("0.0", Inv) + "," +
-                       j.rondaEliminado + "," + (j.desconectado ? 1 : 0));
+                       j.rondaEliminado + "," + (j.desconectado ? 1 : 0) + "," + j.puntos);
         EnviarATodos("JUG|" + string.Join(";", partes.ToArray()));
     }
 
@@ -448,8 +453,16 @@ public class Supervivencia : MonoBehaviour
                 if (int.Parse(p[1], Inv) != Ronda) break;
                 var jug = Buscar(emisor);
                 if (jug == null || !jug.Vivo || jug.estado != 0) break;
+                float segundos;
+                if ((p[2] != "0" && p[2] != "1") || !float.TryParse(p[3], NumberStyles.Float, Inv, out segundos) ||
+                    float.IsNaN(segundos) || float.IsInfinity(segundos) || segundos < 0f) break;
                 jug.estado = p[2] == "1" ? 1 : 2;
-                jug.segundos = float.Parse(p[3], Inv);
+                if (jug.estado == 1)
+                {
+                    jug.puntos += primerResuelto ? 1 : 2;
+                    primerResuelto = true;
+                }
+                jug.segundos = segundos;
                 EmitirJugadores();
                 break;
 
@@ -488,6 +501,7 @@ public class Supervivencia : MonoBehaviour
                         {
                             id = ulong.Parse(c[0], Inv), nombre = c[1], vidas = int.Parse(c[2], Inv), estado = int.Parse(c[3], Inv),
                             segundos = float.Parse(c[4], Inv), rondaEliminado = int.Parse(c[5], Inv), desconectado = c[6] == "1",
+                            puntos = c.Length > 7 ? int.Parse(c[7], Inv) : 0,
                         });
                     }
                 if (!EsAnfitrion && Estado == EstadoOnline.Conectando && Buscar(MiId) != null)

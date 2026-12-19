@@ -8,8 +8,8 @@ sealed class PruebaLan : MonoBehaviour
     Supervivencia sup;
     string modo, nombre;
     int objetivo;
-    bool listo, unidos, ronda;
-    float tUnidos;
+    bool listo, unidos, ronda, pruebaPuntos, enviadoPuntos, puntosComprobados;
+    float tUnidos, inicioPuntos;
     string ultimoError;
 
     public static void Iniciar(Supervivencia sup)
@@ -19,6 +19,7 @@ sealed class PruebaLan : MonoBehaviour
         var prueba = sup.gameObject.AddComponent<PruebaLan>();
         prueba.sup = sup;
         prueba.modo = modo;
+        prueba.pruebaPuntos = Array.IndexOf(Environment.GetCommandLineArgs(), "-lan-points") >= 0;
         prueba.nombre = Argumento("-lan-name") ?? (modo == "host" ? "PruebaHost" : "PruebaCliente");
         if (!int.TryParse(Argumento("-lan-players"), NumberStyles.None, CultureInfo.InvariantCulture, out prueba.objetivo))
             prueba.objetivo = 2;
@@ -82,6 +83,34 @@ sealed class PruebaLan : MonoBehaviour
                 Debug.Log("LAN_TEST_CLIENT_ROUND " + nombre + " " + Firma());
             }
         }
+    }
+
+    void LateUpdate()
+    {
+        if (!pruebaPuntos || puntosComprobados || sup.Ronda != 1) return;
+        if (sup.Fase == FaseRonda.Jugando && !enviadoPuntos)
+        {
+            if (inicioPuntos == 0f) inicioPuntos = Time.realtimeSinceStartup;
+            float espera = modo == "host" ? 0.5f : (nombre == "Codigo" ? 1.5f : 2.5f);
+            if (Time.realtimeSinceStartup - inicioPuntos >= espera)
+            {
+                enviadoPuntos = true;
+                if (nombre == "IP")
+                {
+                    var enviar = typeof(Supervivencia).GetMethod("EnviarAlAnfitrion", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    enviar.Invoke(sup, new object[] { "HECHO|1|0|0" });
+                }
+                else sup.AlResolver();
+            }
+        }
+        if (sup.Fase != FaseRonda.Resultados) return;
+        var host = sup.Jugadores.Find(j => j.nombre == "PruebaHost");
+        var codigo = sup.Jugadores.Find(j => j.nombre == "Codigo");
+        var ip = sup.Jugadores.Find(j => j.nombre == "IP");
+        puntosComprobados = true;
+        if (host == null || codigo == null || ip == null || host.puntos != 2 || codigo.puntos != 1 || ip.puntos != 0 || ip.vidas != 2)
+            Debug.LogError("LAN_TEST_ERROR puntuación o vidas no sincronizadas");
+        else Debug.Log("LAN_TEST_POINTS_OK " + nombre);
     }
 
     string Firma()

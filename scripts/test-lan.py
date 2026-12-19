@@ -78,7 +78,7 @@ def main():
     print(f"Logs de la prueba: {logs}", flush=True)
     procesos = {}
     try:
-        procesos["host"] = iniciar(ejecutable, logs, "host", "host", ["-lan-players", "3"])
+        procesos["host"] = iniciar(ejecutable, logs, "host", "host", ["-lan-players", "3", "-lan-points"])
         esperar(procesos, lambda: READY.search(contenido(procesos["host"][1])), args.timeout)
         codigo, ip = READY.search(contenido(procesos["host"][1])).groups()
         ipaddress.IPv4Address(ip)
@@ -86,8 +86,8 @@ def main():
             raise RuntimeError(f"El código {codigo} no corresponde a la IP {ip}")
         print(f"Sala LAN: código {codigo}, IP {ip}, UDP 7777", flush=True)
 
-        procesos["cliente-codigo"] = iniciar(ejecutable, logs, "cliente-codigo", "client", ["-lan-name", "Codigo", "-lan-address", codigo])
-        procesos["cliente-ip"] = iniciar(ejecutable, logs, "cliente-ip", "client", ["-lan-name", "IP", "-lan-address", ip])
+        procesos["cliente-codigo"] = iniciar(ejecutable, logs, "cliente-codigo", "client", ["-lan-name", "Codigo", "-lan-address", codigo, "-lan-points"])
+        procesos["cliente-ip"] = iniciar(ejecutable, logs, "cliente-ip", "client", ["-lan-name", "IP", "-lan-address", ip, "-lan-points"])
 
         def completado():
             host = contenido(procesos["host"][1])
@@ -100,7 +100,8 @@ def main():
         firmas = [firma(contenido(procesos[nombre][1])) for nombre in ("host", "cliente-codigo", "cliente-ip")]
         if len(set(firmas)) != 1:
             raise RuntimeError(f"Los puzles no coinciden: {firmas}")
-        print("LAN OK: anfitrión + 2 clientes; unión por código y por IP; misma ronda y puzle.", flush=True)
+        esperar(procesos, lambda: all("LAN_TEST_POINTS_OK" in contenido(procesos[n][1]) for n in procesos), args.timeout)
+        print("LAN OK: anfitrión + 2 clientes; mismo puzle; puntos y vidas sincronizados.", flush=True)
         return 0
     except Exception as error:
         print(f"LAN ERROR: {error}", file=sys.stderr)

@@ -50,6 +50,7 @@ sealed class PruebaVerano : MonoBehaviour
             CampanaExtra();
             Supervivencia();
             TableroEspectador();
+            PuntuacionMultijugador();
             Debug.Log("MUNDOS_TEST_OK 90");
             correcto = true;
         }
@@ -686,6 +687,45 @@ sealed class PruebaVerano : MonoBehaviour
         Comprobar(((string)limpiar.Invoke(null, new object[] { new string('1', 600) })).Length == 512, "el mensaje de espectador está limitado");
         gm.VolverModoNormal();
         Debug.Log("ESPECTADOR_TEST_OK");
+    }
+
+    void PuntuacionMultijugador()
+    {
+        for (int ronda = 1; ronda <= global::Supervivencia.TotalRondas; ronda++)
+        {
+            var p = GeneradorPuzles.GenerarCompeticion(ronda, 17);
+            Comprobar(p.cubos == ronda + 1 && p.tiempo > 0f && GeneradorPuzles.CubosMinimos(p.filas) == p.cubos,
+                "dificultad creciente de la ronda " + ronda);
+        }
+        var sup = gm.GetComponent<global::Supervivencia>();
+        var tipo = typeof(global::Supervivencia);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        tipo.GetProperty("EsAnfitrion").SetValue(sup, true, null);
+        tipo.GetProperty("Estado").SetValue(sup, EstadoOnline.Jugando, null);
+        tipo.GetProperty("Ronda").SetValue(sup, 1, null);
+        tipo.GetField("rondaAbierta", flags).SetValue(sup, true);
+        sup.Jugadores.Clear();
+        sup.Jugadores.Add(new JugadorInfo { id = 0, nombre = "Ana" });
+        sup.Jugadores.Add(new JugadorInfo { id = 1, nombre = "Pau" });
+        sup.Jugadores.Add(new JugadorInfo { id = 2, nombre = "Mar" });
+        var procesar = tipo.GetMethod("Procesar", flags);
+        procesar.Invoke(sup, new object[] { 1UL, "HECHO|1|1|8.0" });
+        procesar.Invoke(sup, new object[] { 0UL, "HECHO|1|1|9.0" });
+        procesar.Invoke(sup, new object[] { 1UL, "HECHO|1|1|8.0" });
+        Comprobar(sup.Jugadores.Find(j => j.id == 1).puntos == 2 && sup.Jugadores.Find(j => j.id == 0).puntos == 1,
+            "primer jugador suma 2, segundo suma 1 y mensajes duplicados no puntúan");
+        tipo.GetMethod("CerrarRonda", flags).Invoke(sup, null);
+        Comprobar(sup.Jugadores.Find(j => j.id == 2).vidas == 2 && sup.Jugadores.Find(j => j.id == 2).puntos == 0,
+            "no resolver resta una vida y no da puntos");
+        Comprobar((float)tipo.GetField("tProximaRonda", flags).GetValue(sup) > 0f, "continúa la partida antes del décimo puzle");
+        tipo.GetProperty("Ronda").SetValue(sup, 10, null);
+        tipo.GetMethod("CerrarRonda", flags).Invoke(sup, null);
+        Comprobar((float)tipo.GetField("tFin", flags).GetValue(sup) > 0f, "termina después del décimo puzle");
+        tipo.GetMethod("TerminarPartida", flags).Invoke(sup, null);
+        Comprobar(sup.TextoFinal == Textos.T("online.winner", "Pau"), "el mayor puntaje determina el ganador");
+        sup.Salir();
+        gm.VolverModoNormal();
+        Debug.Log("PUNTOS_TEST_OK");
     }
 
     static long FirmaAudio(AudioClip clip)

@@ -361,8 +361,9 @@ public partial class Interfaz
             Texto(new Rect(r.x + margen, r.y + u * 0.38f, r.width - 2f * margen, u * 0.3f), Textos.T("menu.kicker"), u * 0.22f, kicker, TextAnchor.MiddleCenter, true, false);
             DibujarNombreLogo(new Rect(r.x + margen, r.y + u * 0.8f, r.width - 2f * margen, u * 0.85f), u * 0.76f, TextAnchor.MiddleCenter);
             Texto(new Rect(r.x + margen, r.y + u * 1.72f, r.width - 2f * margen, u * 0.7f), Textos.T("menu.tagline"), u * 0.27f, MenuSuave, TextAnchor.MiddleCenter, false, false);
-            float tam = Mathf.Min(r.width - 2f * margen, u * 3.4f);
-            DibujarEmblema(new Rect(r.center.x - tam / 2f, r.y + u * 2.8f, tam, tam));
+            float tam = Mathf.Min(r.width - 2f * margen, u * 2.25f);
+            DibujarEmblema(new Rect(r.center.x - tam / 2f, r.y + u * 2.55f, tam, tam));
+            DibujarCultivosMenu(r.center.x, r.y + u * 6.35f, u * 1.0f, u * 1.1f);
             Texto(new Rect(r.x + margen, r.yMax - u * 0.85f, r.width - 2f * margen, u * 0.4f), Textos.T("menu.stats"), u * 0.26f, MenuDorado, TextAnchor.MiddleCenter, true, false);
         }
         else
@@ -371,7 +372,20 @@ public partial class Interfaz
             DibujarEmblema(new Rect(r.x + u * 0.25f, r.center.y - tam / 2f, tam, tam));
             float x = r.x + u * 0.35f + tam, ancho = Mathf.Max(1f, r.xMax - margen - x);
             DibujarNombreLogo(new Rect(x, r.y + u * 0.38f, ancho, u * 0.72f), u * 0.64f, TextAnchor.MiddleLeft);
-            Texto(new Rect(x, r.y + u * 1.1f, ancho, u * 0.7f), Textos.T("menu.tagline"), u * 0.25f, MenuSuave, TextAnchor.MiddleLeft, false, false);
+            Texto(new Rect(x, r.y + u * 1.0f, ancho, u * 0.55f), Textos.T("menu.tagline"), u * 0.25f, MenuSuave, TextAnchor.MiddleLeft, false, false);
+            DibujarCultivosMenu(x + ancho * 0.5f, r.y + u * 2.13f, u * 0.48f, u * 0.62f);
+        }
+    }
+
+    void DibujarCultivosMenu(float centro, float baseY, float tam, float distancia)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            float salto = Mathf.Abs(Mathf.Sin(Time.time * 2.8f + i * 0.9f)) * u * 0.08f;
+            float lado = i == 1 ? tam * 1.14f : tam;
+            float cx = centro + (i - 1) * distancia;
+            Texture ico = i == 1 ? SpriteFactory.IcoCubo : (i == 0 ? SpriteFactory.Maduro.texture : SpriteFactory.Girasol.texture);
+            Icono(new Rect(cx - lado / 2f, baseY - lado - salto, lado, lado), ico, Color.white);
         }
     }
 
@@ -688,15 +702,12 @@ public partial class Interfaz
         Texto(new Rect(x, y, ancho, u * 1f), sup.TextoFinal, u * 0.55f, new Color(0.75f, 0.45f, 0.1f));
         y += u * 1.15f;
 
-        // clasificación: más vidas primero, luego quien aguantó más rondas
+        // clasificación por puntos; el mismo resultado comparte posición
         var orden = new System.Collections.Generic.List<JugadorInfo>(sup.Jugadores);
         orden.Sort((a, b) =>
         {
-            int c = b.vidas.CompareTo(a.vidas);
-            if (c != 0) return c;
-            int ra = a.rondaEliminado == 0 ? int.MaxValue : a.rondaEliminado;
-            int rb = b.rondaEliminado == 0 ? int.MaxValue : b.rondaEliminado;
-            return rb.CompareTo(ra);
+            int c = b.puntos.CompareTo(a.puntos);
+            return c != 0 ? c : string.Compare(a.nombre, b.nombre, System.StringComparison.OrdinalIgnoreCase);
         });
         float gapCol = u * 0.15f;
         float colW = (ancho - (cols - 1) * gapCol) / cols;
@@ -709,12 +720,12 @@ public partial class Interfaz
             Rect fila = new Rect(x + col * (colW + gapCol), y + fil * pasoFila, colW, altoFila);
             Caja(fila, i == 0 ? new Color(1f, 0.85f, 0.45f) : new Color(0.9f, 0.85f, 0.72f));
             float anchoPos = u * 0.75f * escala, anchoDetalle = u * (compacta ? 1.45f : 2f);
-            Texto(new Rect(fila.x + u * 0.15f, fila.y, anchoPos, fila.height), Textos.Posicion(i + 1), u * 0.36f * escala, MarronTexto,
+            Texto(new Rect(fila.x + u * 0.15f, fila.y, anchoPos, fila.height), Textos.Posicion(orden.FindIndex(jugador => jugador.puntos == j.puntos) + 1), u * 0.36f * escala, MarronTexto,
                 TextAnchor.MiddleLeft, true, false);
             float xn = fila.x + u * 0.15f + anchoPos, wn = fila.xMax - u * 0.15f - anchoDetalle - xn;
             Texto(new Rect(xn, fila.y, wn, fila.height), Recortar(j.nombre + (j.id == sup.MiId ? Textos.T("online.you") : ""), wn, u * 0.32f * escala, true),
                 u * 0.32f * escala, MarronTexto, TextAnchor.MiddleLeft, true, false);
-            string detalle = j.vidas > 0 ? Textos.T("online.survives") : (j.desconectado ? Textos.T("online.left") : Textos.T("online.roundShort", j.rondaEliminado));
+            string detalle = Textos.T("online.pointsShort", j.puntos);
             Texto(new Rect(fila.xMax - u * 0.1f - anchoDetalle, fila.y, anchoDetalle, fila.height), detalle, u * 0.26f * escala, MarronTexto, TextAnchor.MiddleRight, false, false);
         }
 
@@ -757,7 +768,7 @@ public partial class Interfaz
         float px = panel.x + u * 0.3f;
 
         // ronda y lo que falta
-        Texto(new Rect(px, panel.y + u * 0.08f, u * 3f, u * 0.5f), Textos.T("common.round", Mathf.Max(1, sup.Ronda)), u * 0.4f,
+        Texto(new Rect(px, panel.y + u * 0.08f, u * 3f, u * 0.5f), Textos.T("online.roundOf", Mathf.Max(1, sup.Ronda), Supervivencia.TotalRondas), u * 0.4f,
             Tema.TituloNivel, TextAnchor.MiddleLeft);
         int faltan = gm.TotalFertil - gm.Mojadas;
         Texto(new Rect(px, panel.y + u * 0.55f, u * 3f, u * 0.4f), faltan > 0 ? Textos.T("common.remaining", faltan) : Textos.T("common.wet"), u * 0.27f,
@@ -870,6 +881,7 @@ public partial class Interfaz
         for (int i = 0; i < Supervivencia.VidasIniciales; i++)
             Icono(new Rect(rc.x + u * 0.1f + i * (tc + 2f), rc.y + rc.height * 0.55f, tc, tc),
                 i < j.vidas ? SpriteFactory.IcoCorazon : SpriteFactory.IcoCorazonVacio, new Color(1f, 1f, 1f, a));
+        Texto(new Rect(rc.x + rc.width * 0.49f, rc.y + rc.height * 0.53f, rc.width * 0.32f, rc.height * 0.42f), Textos.T("online.pointsShort", j.puntos), u * 0.18f, txt, TextAnchor.MiddleRight, true, false);
         // estado en esta ronda
         Rect re = new Rect(rc.xMax - rc.height * 0.62f, rc.y + rc.height * 0.19f, rc.height * 0.55f, rc.height * 0.55f);
         if (!j.Vivo) Texto(re, "×", u * 0.4f, new Color(0.4f, 0.3f, 0.25f, 0.8f));
@@ -900,7 +912,7 @@ public partial class Interfaz
             float frac = c - Mathf.Floor(c);
             float s = 1f + frac * 0.6f;
             Velo(0.25f);
-            Texto(new Rect(sa.center.x - u * 4f, sa.center.y - u * 2.4f, u * 8f, u * 1f), Textos.T("common.round", sup.Ronda), u * 0.6f, Color.white);
+            Texto(new Rect(sa.center.x - u * 4f, sa.center.y - u * 2.4f, u * 8f, u * 1f), Textos.T("online.roundOf", sup.Ronda, Supervivencia.TotalRondas), u * 0.6f, Color.white);
             Texto(Escalar(new Rect(sa.center.x - u * 2f, sa.center.y - u * 1.2f, u * 4f, u * 2.4f), s), num.ToString(), u * 1.8f,
                 new Color(1f, 0.9f, 0.4f, Mathf.Clamp01(frac * 2f + 0.3f)));
             Texto(new Rect(sa.center.x - u * 4f, sa.center.y + u * 1.3f, u * 8f, u * 0.8f),

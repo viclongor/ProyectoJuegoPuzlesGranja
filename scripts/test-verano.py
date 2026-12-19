@@ -438,6 +438,9 @@ def ajustes_estaticos(scripts):
     comprobar('FijarError("online.badCode")' in sup and 'FallarConexion("online.full")' in sup, "los errores LAN se traducen al cambiar idioma")
     comprobar('"RESUL|"' in sup and '"GANA|"' in sup and '"RONDA|"' in sup and '"HOLA|"' in sup and '"HECHO|"' in sup and '"JUG|"' in sup, "las claves del protocolo LAN no se traducen")
     comprobar('MaxJugadores = 20' in sup and '"TAB|"' in sup and '"TABS|"' in sup and 'MostrarTableroAjeno' in gm, "salas de 20 y sincronización del espectador")
+    comprobar('TotalRondas = 10' in sup and 'jug.puntos += primerResuelto ? 1 : 2' in sup and 'Ronda >= TotalRondas || vivos == 0' in sup, "diez rondas, puntuación y final")
+    comprobar(all(any(c == r + 1 and m != 4 and (r > 3 or m == 0) for _, c, m, _ in niveles()) for r in range(1, 11)), "existe un puzle progresivo para cada ronda")
+    comprobar('DibujarCultivosMenu' in menu and 'SpriteFactory.IcoCubo' in menu and 'SpriteFactory.Girasol.texture' in menu, "cubo y flores en el menú")
     comprobar('foreach (string parte in partes)' in sup and 'sb.Length > 512' in sup, "los tableros se envían individualmente y tienen tamaño limitado")
     comprobar('Mathf.CeilToInt(n / 4f)' in menu and 'PuedeEspectar' in menu, "marcador compacto y selección de jugador")
     for archivo in ('Textos', 'Ajustes', 'AudioJuego', 'Interfaz.Ajustes'):

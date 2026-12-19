@@ -63,6 +63,23 @@ public static class GeneradorPuzles
         return mejor;
     }
 
+    // Diez niveles de la campaña con mínimos estrictamente crecientes: 2 hasta 11.
+    // Elegir entre los que comparten dificultad mantiene variedad sin perder la progresión.
+    public static Puzle GenerarCompeticion(int ronda, int semilla)
+    {
+        int objetivo = Mathf.Clamp(ronda, 1, 10) + 1;
+        var candidatos = new List<LevelData>();
+        foreach (var nivel in Levels.Todos)
+            if (nivel.mundo != Levels.Extra && nivel.cubos == objetivo && (ronda > 3 || nivel.mundo == Levels.Primavera))
+                candidatos.Add(nivel);
+        if (candidatos.Count == 0) throw new System.InvalidOperationException("No hay puzle para la ronda " + ronda);
+        var elegido = candidatos[new System.Random(semilla).Next(candidatos.Count)];
+        int ancho = 0;
+        foreach (string fila in elegido.filas) ancho = Mathf.Max(ancho, fila.Length);
+        float tiempo = Mathf.Round(35f + objetivo * 8f + ancho * elegido.filas.Length * 0.35f);
+        return new Puzle { filas = elegido.filas, cubos = elegido.cubos, mundo = elegido.mundo, tiempo = tiempo };
+    }
+
     static string[] Mapa(int w, int h, float pRoca, float pMuro, float pArida, System.Random rnd)
     {
         var g = new char[h, w];
