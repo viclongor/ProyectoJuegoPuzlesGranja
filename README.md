@@ -71,10 +71,12 @@ Cada partida tiene **10 puzles aleatorios** (distintos en cada partida), en ambo
 
 | Puzles | Dificultad | Tiempo |
 | --- | --- | --- |
-| 1 a 3 | Fáciles: primavera, 2-3 cubos | 30 s |
-| 4 a 6 | Intermedios: verano u otoño, 4-5 cubos | 60 s |
-| 7 a 9 | Difíciles: verano, otoño o invierno, 6-8 cubos | 90 s |
-| 10 | Como los niveles Extra: tierra árida, rocas, piedras muro y cubos congelados | 120 s |
+| 1 a 3 | Fáciles: primavera, 3-4 cubos | 30 s |
+| 4 a 6 | Intermedios: mundo al azar, 6-7 cubos | 60 s |
+| 7 a 9 | Difíciles: mundo al azar, 9-11 cubos | 90 s |
+| 10 | Como los niveles Extra (tierra árida, rocas, piedras muro y cubos congelados), 11-13 cubos | 120 s |
+
+La dificultad la marca el número de cubos necesarios y el tamaño del tablero, no el mundo. Los puzles se generan en segundo plano al empezar la partida.
 
 **No hay vidas**: todos juegan los diez puzles. Cada puzle tiene un límite de tiempo y da puntos según el **tiempo que sobra**: resolverlo al instante vale **100 puntos**, y justo al final del tiempo, **10**; en medio, proporcional (por ejemplo, si sobra el 60 % del tiempo, 60 puntos). Quien no lo resuelve a tiempo no suma puntos en ese puzle. Gana quien acumule más puntos; los empatados comparten posición.
 

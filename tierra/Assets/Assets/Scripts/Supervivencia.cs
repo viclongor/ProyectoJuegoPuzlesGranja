@@ -138,6 +138,8 @@ public class Supervivencia : MonoBehaviour
     bool rondaAbierta;
     float limiteRonda, tProximaRonda = -1f, tFin = -1f;
     int semillaBase;
+    // Los puzles grandes tardan en generarse: se preparan en segundo plano al empezar la partida.
+    GeneradorPuzles.Puzle[] puzlesPartida;
     readonly HashSet<ulong> tablerosCambiados = new HashSet<ulong>();
     float proximoReenvio;
 
@@ -290,8 +292,8 @@ public class Supervivencia : MonoBehaviour
         var sb = new System.Text.StringBuilder();
         foreach (char c in texto)
             if ((c >= '0' && c <= '9') || c == ':' || c == ',') sb.Append(c);
-        // Los mapas de supervivencia tienen como máximo 11 × 9 casillas.
-        // 512 caracteres bastan para todas sus coordenadas y acotan cada mensaje.
+        // Solo viajan las casillas con cubo (como mucho unas 15, con coordenadas de hasta 17 × 11).
+        // 512 caracteres bastan de sobra y acotan cada mensaje.
         return sb.Length > 512 ? sb.ToString(0, 512) : sb.ToString();
     }
 
@@ -374,6 +376,7 @@ public class Supervivencia : MonoBehaviour
         Jugadores.RemoveAll(j => j.desconectado);
         foreach (var j in Jugadores) { j.espectador = false; j.puntos = 0; j.estado = 0; j.segundos = 0f; j.rondaEliminado = 0; }
         semillaBase = Random.Range(1, int.MaxValue / 2);
+        PrepararPuzles(semillaBase);
         Ronda = 0;
         tFin = -1f;
         NuevaRonda();
@@ -382,13 +385,32 @@ public class Supervivencia : MonoBehaviour
     void NuevaRonda()
     {
         int ronda = Ronda + 1;
-        var p = GeneradorPuzles.GenerarOnline(ronda, semillaBase + ronda * 7919);
+        GeneradorPuzles.Puzle p = null;
+        if (puzlesPartida != null && ronda - 1 < puzlesPartida.Length)
+            p = System.Threading.Volatile.Read(ref puzlesPartida[ronda - 1]);
+        if (p == null) p = GeneradorPuzles.GenerarOnline(ronda, semillaBase + ronda * 7919);   // aún no estaba listo
         foreach (var j in Jugadores) { j.estado = 0; j.segundos = 0f; }
         EmitirJugadores();
         EnviarATodos("RONDA|" + ronda + "|" + p.cubos + "|" + p.tiempo.ToString("0.0", Inv) + "|" + p.mundo + "|" +
                      string.Join("/", p.filas));
         limiteRonda = Time.time + CuentaAtras + p.tiempo + 2f;   // margen para los mensajes lentos
         rondaAbierta = true;
+    }
+
+    // El generador no usa estado compartido, así que puede trabajar en otro hilo.
+    void PrepararPuzles(int semilla)
+    {
+        var lista = new GeneradorPuzles.Puzle[TotalRondas];
+        puzlesPartida = lista;
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                for (int ronda = 2; ronda <= lista.Length; ronda++)
+                    System.Threading.Volatile.Write(ref lista[ronda - 1], GeneradorPuzles.GenerarOnline(ronda, semilla + ronda * 7919));
+            }
+            catch (System.Exception e) { Debug.LogWarning("No se pudieron preparar los puzles: " + e.Message); }
+        });
     }
 
     bool TodosTerminaron()

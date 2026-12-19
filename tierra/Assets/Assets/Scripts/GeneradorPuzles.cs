@@ -64,12 +64,13 @@ public static class GeneradorPuzles
         return mejor;
     }
 
-    // Multijugador: diez puzles aleatorios en cuatro tramos.
-    //  - Rondas 1-3: fáciles, 30 s (primavera, tablero pequeño, 2-3 cubos).
-    //  - Rondas 4-6: intermedios, 60 s (verano u otoño al azar, 4-5 cubos).
-    //  - Rondas 7-9: difíciles, 90 s (verano, otoño o invierno al azar, 6-8 cubos).
+    // Multijugador: diez puzles aleatorios en cuatro tramos. La dificultad la marca el número de
+    // cubos (y el tamaño del tablero), no el mundo: en los tramos medio y difícil el mundo es al azar.
+    //  - Rondas 1-3: fáciles, 30 s (primavera, 3-4 cubos).
+    //  - Rondas 4-6: intermedios, 60 s (mundo al azar, 6-7 cubos).
+    //  - Rondas 7-9: difíciles, 90 s (mundo al azar, 9-11 cubos).
     //  - Ronda 10: como los niveles Extra, con todas las mecánicas (tierra árida, rocas,
-    //    piedras muro y cubos congelados), 120 s.
+    //    piedras muro y cubos congelados), 11-13 cubos, 120 s.
     public const int RondasOnline = 10;
 
     public static int Tramo(int ronda)
@@ -94,35 +95,33 @@ public static class GeneradorPuzles
         var rnd = new System.Random(semilla);
         int tramo = Tramo(ronda);
         // Tamaños calibrados con el solver: cada cubo moja hasta 5×5 casillas, así que el tablero
-        // tiene que crecer con el número de cubos buscado (la tierra árida necesita más).
+        // crece con los cubos buscados. La tierra árida necesita dos cubos y las piedras muro
+        // cortan el agua, así que esos mundos llegan a la misma dificultad con tableros menores.
         int mundo, w, h, minCubos, maxCubos;
         float rocas = 0.2f, muros = 0f, aridas = 0f;
-        switch (tramo)
+        if (tramo == 0)
         {
-            case 0:
-                mundo = Levels.Primavera; w = 7 + rnd.Next(2); h = 5; rocas = 0.18f; minCubos = 2; maxCubos = 3;
-                break;
-            case 1:
-                mundo = rnd.Next(2) == 0 ? Levels.Verano : Levels.Otono; minCubos = 4; maxCubos = 5;
-                if (mundo == Levels.Verano) { w = 8; h = 5; aridas = 0.25f; }
-                else { w = 10; h = 6; muros = 0.08f; }
-                break;
-            case 2:
-                int r = rnd.Next(3);
-                mundo = r == 0 ? Levels.Verano : (r == 1 ? Levels.Otono : Levels.Invierno); minCubos = 6; maxCubos = 8;
-                if (mundo == Levels.Verano) { w = 9; h = 6; aridas = 0.25f; }
-                else if (mundo == Levels.Otono) { w = 11; h = 7; muros = 0.1f; }
-                else { w = 11; h = 9; rocas = 0.22f; }
-                break;
-            default:
-                mundo = Levels.Extra; w = 10; h = 7; minCubos = 7; maxCubos = 10;
-                muros = 0.07f; aridas = 0.2f;
-                break;
+            mundo = Levels.Primavera; w = 8 + rnd.Next(2); h = 6; rocas = 0.18f; minCubos = 3; maxCubos = 4;
+        }
+        else if (tramo == 3)
+        {
+            mundo = Levels.Extra; w = 13; h = 9; minCubos = 11; maxCubos = 13;
+            muros = 0.07f; aridas = 0.2f;
+        }
+        else
+        {
+            bool medio = tramo == 1;
+            mundo = rnd.Next(Levels.Extra + 1);   // primavera, verano, otoño, invierno o extra
+            minCubos = medio ? 6 : 9; maxCubos = medio ? 7 : 11;
+            if (mundo == Levels.Verano) { w = medio ? 10 : 12; h = medio ? 6 : 8; aridas = 0.25f; }
+            else if (mundo == Levels.Otono) { w = medio ? 12 : 16; h = medio ? 8 : 11; muros = 0.1f; }
+            else if (mundo == Levels.Extra) { w = medio ? 10 : 11; h = medio ? 6 : 9; muros = 0.07f; aridas = 0.2f; }
+            else { w = medio ? 13 : 17; h = medio ? 8 : 11; }   // primavera e invierno: solo rocas
         }
 
         Puzle mejor = null;
         int distanciaMejor = int.MaxValue;
-        for (int intento = 0; intento < 30; intento++)
+        for (int intento = 0; intento < 20; intento++)
         {
             string[] filas = Mapa(w, h, rocas, muros, aridas, rnd);
             int tierra = 0, muro = 0;
@@ -149,7 +148,7 @@ public static class GeneradorPuzles
             // caso de emergencia (casi imposible): un campo sin obstáculos
             var filas = new string[h];
             for (int y = 0; y < h; y++) filas[y] = new string('.', w);
-            mejor = new Puzle { filas = filas, cubos = CubosMinimos(filas), mundo = Levels.Primavera, tiempo = TiempoOnline(ronda) };
+            mejor = new Puzle { filas = filas, cubos = CubosMinimos(filas), mundo = Levels.Primavera, tiempo = TiempoOnline(ronda) };   // sin árida ni muros
         }
         return mejor;
     }

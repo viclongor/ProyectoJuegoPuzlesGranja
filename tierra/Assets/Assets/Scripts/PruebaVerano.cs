@@ -698,12 +698,12 @@ sealed class PruebaVerano : MonoBehaviour
                 var p = GeneradorPuzles.GenerarOnline(ronda, semilla + ronda * 7919);
                 int tramo = GeneradorPuzles.Tramo(ronda);
                 bool mundoOk = tramo == 0 ? p.mundo == Levels.Primavera
-                    : tramo == 1 ? (p.mundo == Levels.Verano || p.mundo == Levels.Otono)
-                    : tramo == 2 ? (p.mundo == Levels.Verano || p.mundo == Levels.Otono || p.mundo == Levels.Invierno)
-                    : p.mundo == Levels.Extra;
+                    : tramo == 3 ? p.mundo == Levels.Extra
+                    : p.mundo >= Levels.Primavera && p.mundo <= Levels.Extra;
+                int minimo = tramo == 0 ? 3 : (tramo == 1 ? 5 : (tramo == 2 ? 7 : 9));
                 string todo = string.Join("", p.filas);
                 bool mecanicasOk = tramo < 3 || (todo.IndexOf('A') >= 0 && todo.IndexOf('M') >= 0 && todo.IndexOf('#') >= 0);
-                Comprobar(p.tiempo == tiempos[ronda - 1] && mundoOk && mecanicasOk && p.cubos >= 2 &&
+                Comprobar(p.tiempo == tiempos[ronda - 1] && mundoOk && mecanicasOk && p.cubos >= minimo &&
                           GeneradorPuzles.CubosMinimos(p.filas) == p.cubos,
                     "puzle online aleatorio de la ronda " + ronda + " (semilla " + semilla + ", " + p.cubos + " cubos)");
             }
@@ -779,7 +779,7 @@ sealed class PruebaVerano : MonoBehaviour
             foreach (int ronda in veranos)
             {
                 var p = GeneradorPuzles.Generar(ronda, semilla);
-                Comprobar(p.mundo == Levels.Verano && p.cubos >= 2 && p.tiempo > 0 && Tiene(p.filas, 'A') && !Tiene(p.filas, 'M'), "verano sin muros en supervivencia: " + ronda);
+                Comprobar(p.mundo == Levels.Verano && p.cubos >= minimo && p.tiempo > 0 && Tiene(p.filas, 'A') && !Tiene(p.filas, 'M'), "verano sin muros en supervivencia: " + ronda);
             }
             foreach (int ronda in otonos)
             {
@@ -789,7 +789,7 @@ sealed class PruebaVerano : MonoBehaviour
             foreach (int ronda in inviernos)
             {
                 var p = GeneradorPuzles.Generar(ronda, semilla);
-                Comprobar(p.mundo == Levels.Invierno && p.cubos >= 2 && p.tiempo > 0 && !Tiene(p.filas, 'A') && !Tiene(p.filas, 'M'), "invierno sin árida ni muros en supervivencia: " + ronda);
+                Comprobar(p.mundo == Levels.Invierno && p.cubos >= minimo && p.tiempo > 0 && !Tiene(p.filas, 'A') && !Tiene(p.filas, 'M'), "invierno sin árida ni muros en supervivencia: " + ronda);
             }
         }
     }
