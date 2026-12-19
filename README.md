@@ -54,15 +54,29 @@ cd lhorta-linux-x86_64
 
 También puedes ejecutar `./lhorta.x86_64` desde esa misma carpeta. El lanzador acepta argumentos de Unity, por ejemplo `./jugar.sh -screen-fullscreen 0` para iniciar en ventana.
 
-### Multijugador online (Unity Relay)
+### Multijugador (Online o LAN)
 
-El modo **Multijugador por puntos** funciona **por Internet**: el que crea la sala hace de anfitrión y los demás se conectan a través de **Unity Relay**, con una sesión de **Lobby** que da el código de la sala. Nadie tiene que abrir puertos del router ni estar en la misma red, y funciona en Windows, Linux y Android. Usa **Netcode for GameObjects**, **Unity Transport** y **Multiplayer Services** (`com.unity.services.multiplayer`). Los jugadores entran de forma anónima, sin cuenta. Pueden jugar hasta **20 jugadores** (incluido el anfitrión).
+Al entrar en **Multijugador por puntos** se elige entre dos opciones:
+
+- **Online**: por Internet, con Unity Relay (ver abajo).
+- **LAN**: misma red Wi-Fi o cable, sin Internet. El anfitrión crea la sala y ve un **código de 7 caracteres** y su **IP**; los demás escriben el código o la IP. Si no se conectan, comprueba que el cortafuegos del anfitrión permita **UDP 7777** y que la red no aísle los equipos entre sí (redes de invitados).
+
+En **Online**, el modo funciona **por Internet**: el que crea la sala hace de anfitrión y los demás se conectan a través de **Unity Relay**, con una sesión de **Lobby** que da el código de la sala. Nadie tiene que abrir puertos del router ni estar en la misma red, y funciona en Windows, Linux y Android. Usa **Netcode for GameObjects**, **Unity Transport** y **Multiplayer Services** (`com.unity.services.multiplayer`). Los jugadores entran de forma anónima, sin cuenta. Pueden jugar hasta **20 jugadores** (incluido el anfitrión).
 
 1. Abre el juego en cada dispositivo (con Internet) y entra en **Multijugador por puntos**.
 2. Uno escribe su nombre y pulsa **Crear sala nueva**. La sala muestra un **código**; pulsa **Copiar código** y pásaselo a los demás.
 3. Los demás escriben su nombre y el **código** y pulsan **Unirse**. El anfitrión pulsa **¡Empezar!** cuando todos estén en la sala.
 
-Cada partida tiene **10 puzles** de dificultad creciente: los mínimos necesarios aumentan de 2 a 11 cubos. **No hay vidas**: todos juegan los diez puzles. Cada puzle tiene un límite de tiempo y da puntos según el **tiempo que sobra**: resolverlo al instante vale **100 puntos**, y justo al final del tiempo, **10**; en medio, proporcional (por ejemplo, si sobra el 60 % del tiempo, 60 puntos). Quien no lo resuelve a tiempo no suma puntos en ese puzle. Gana quien acumule más puntos; los empatados comparten posición.
+Cada partida tiene **10 puzles aleatorios** (distintos en cada partida), en ambos modos:
+
+| Puzles | Dificultad | Tiempo |
+| --- | --- | --- |
+| 1 a 3 | Fáciles: primavera, 2-3 cubos | 30 s |
+| 4 a 6 | Intermedios: verano u otoño, 4-5 cubos | 60 s |
+| 7 a 9 | Difíciles: verano, otoño o invierno, 6-8 cubos | 90 s |
+| 10 | Como los niveles Extra: tierra árida, rocas, piedras muro y cubos congelados | 120 s |
+
+**No hay vidas**: todos juegan los diez puzles. Cada puzle tiene un límite de tiempo y da puntos según el **tiempo que sobra**: resolverlo al instante vale **100 puntos**, y justo al final del tiempo, **10**; en medio, proporcional (por ejemplo, si sobra el 60 % del tiempo, 60 puntos). Quien no lo resuelve a tiempo no suma puntos en ese puzle. Gana quien acumule más puntos; los empatados comparten posición.
 
 Quien entra con la partida ya empezada mira el tablero de otro jugador (se puede cambiar pulsando su nombre en el marcador superior) y juega desde la siguiente partida. El anfitrión debe mantener el juego abierto: si lo cierra, la sala termina.
 

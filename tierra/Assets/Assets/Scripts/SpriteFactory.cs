@@ -390,9 +390,13 @@ public static class SpriteFactory
     static void DibujarCubo(Lienzo L, float ang, float margen)
     {
         float a = -ang * Mathf.Deg2Rad, ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+        // El dibujo (cuerpo de y=3 a 22 y asa hasta y≈35) se reduce y se centra en el lienzo de 32
+        // para que el asa no se corte por arriba.
+        const float k = 0.88f, centroY = 19f;
         System.Func<float, float, Vector2> G = (x, y) =>
         {
-            float px = x - margen - 16f, py = y - margen - 14f;
+            float dx = 16f + (x - margen - 16f) / k, dy = centroY + (y - margen - 16f) / k;
+            float px = dx - 16f, py = dy - 14f;
             return new Vector2(16f + px * ca - py * sa, 14f + px * sa + py * ca);
         };
         Color metal = C(0.66f, 0.72f, 0.8f);

@@ -23,7 +23,8 @@ using Unity.Services.Multiplayer;
 //
 // La conexión usa Netcode for GameObjects y Unity Transport a través de Unity Relay, con una sesión
 // de Lobby que da el código de la sala (paquete com.unity.services.multiplayer). Así nadie tiene que
-// abrir puertos del router. Las pruebas automáticas (-lan-test) siguen usando UDP directo en la LAN.
+// abrir puertos del router. También se puede elegir LAN: UDP directo en la red local, sin Internet
+// (las pruebas automáticas -lan-test usan este modo).
 // Los paquetes se declaran en Packages/manifest.json. El símbolo PUZLE_ONLINE se configura
 // en ProjectSettings y el script Editor/ActivarOnline.cs lo mantiene sincronizado.
 
@@ -53,7 +54,7 @@ public class Supervivencia : MonoBehaviour
     public const int MaxJugadores = 20;
     public const int PuntosMaximos = 100;   // resolverlo al instante
     public const int PuntosMinimos = 10;    // resolverlo justo al final
-    public const int TotalRondas = 10;
+    public const int TotalRondas = GeneradorPuzles.RondasOnline;
     public const float CuentaAtras = 3f;
 
     // ---------- Estado visible para la interfaz ----------
@@ -62,7 +63,7 @@ public class Supervivencia : MonoBehaviour
     public string Codigo { get; private set; }
     public string Direccion { get; private set; }
     public bool TieneVariasDirecciones { get { return direcciones != null && direcciones.Length > 1; } }
-    // true solo en las pruebas automáticas (-lan-test): sala por IP en la red local en vez de Unity Relay.
+    // true si la sala es por IP en la red local (modo LAN o pruebas -lan-test) en vez de Unity Relay.
     public bool EsLan { get; private set; }
     public bool EsAnfitrion { get; private set; }
     public string Error
@@ -381,7 +382,7 @@ public class Supervivencia : MonoBehaviour
     void NuevaRonda()
     {
         int ronda = Ronda + 1;
-        var p = GeneradorPuzles.GenerarCompeticion(ronda, semillaBase + ronda * 7919);
+        var p = GeneradorPuzles.GenerarOnline(ronda, semillaBase + ronda * 7919);
         foreach (var j in Jugadores) { j.estado = 0; j.segundos = 0f; }
         EmitirJugadores();
         EnviarATodos("RONDA|" + ronda + "|" + p.cubos + "|" + p.tiempo.ToString("0.0", Inv) + "|" + p.mundo + "|" +
@@ -707,20 +708,21 @@ public class Supervivencia : MonoBehaviour
         return sb.Length >= 4 && sb.Length <= 16 ? sb.ToString() : null;
     }
 
-    public void CrearSala(string nombre)
+    // lan = true: sala en la red local por IP (sin Internet). lan = false: sala online por Unity Relay.
+    public void CrearSala(string nombre, bool lan = false)
     {
         if (Estado != EstadoOnline.Inactivo) return;
         LimpiarError();
         miNombre = Limpiar(nombre);
-        if (PruebaLan.Activa) CrearSalaLan();
+        if (lan || PruebaLan.Activa) CrearSalaLan();
         else CrearSalaOnline();
     }
 
-    public void Unirse(string codigo, string nombre)
+    public void Unirse(string codigo, string nombre, bool lan = false)
     {
         if (Estado != EstadoOnline.Inactivo) return;
         LimpiarError();
-        if (PruebaLan.Activa) { miNombre = Limpiar(nombre); UnirseLan(codigo); return; }
+        if (lan || PruebaLan.Activa) { miNombre = Limpiar(nombre); UnirseLan(codigo); return; }
         string limpio = NormalizarCodigo(codigo);
         if (limpio == null)
         {
@@ -820,7 +822,7 @@ public class Supervivencia : MonoBehaviour
         }
     }
 
-    // ---------- LAN directa (solo pruebas automáticas) ----------
+    // ---------- LAN directa (misma red, sin Internet; también la usan las pruebas automáticas) ----------
     void CrearSalaLan()
     {
         try
@@ -853,7 +855,7 @@ public class Supervivencia : MonoBehaviour
     {
         if (!RedLan.IntentarDireccion(codigo, out string ip))
         {
-            FijarError("online.badCode");
+            FijarError("online.badCodeLan");
             return;
         }
         try
@@ -1073,8 +1075,8 @@ public class Supervivencia : MonoBehaviour
     }
 #else
     // Sin los paquetes de red: el menú lo explica y no hace nada más.
-    public void CrearSala(string nombre) { FijarError("online.missing"); }
-    public void Unirse(string codigo, string nombre) { FijarError("online.missing"); }
+    public void CrearSala(string nombre, bool lan = false) { FijarError("online.missing"); }
+    public void Unirse(string codigo, string nombre, bool lan = false) { FijarError("online.missing"); }
     public void Salir() { Reiniciar(); }
     void EnviarATodos(string msg) { Procesar(MiId, msg); }
     void EnviarAlAnfitrion(string msg) { Procesar(MiId, msg); }

@@ -10,6 +10,7 @@ public partial class Interfaz
     Pantalla pantalla = Pantalla.Ninguna;
     float tPantalla;
     string nombreJugador, codigoSala = "";
+    bool modoLan;   // pantalla de multijugador: false = online (Internet), true = LAN (misma red)
     GUIStyle sCampo;
 
     // Campos de texto del modo online (nombres para el foco de teclado)
@@ -50,7 +51,11 @@ public partial class Interfaz
         pantalla = Pantalla.Online;
         tPantalla = Time.time;
         AudioJuego.Musica(PistaMusica.Online);
-        if (nombreJugador == null) nombreJugador = PlayerPrefs.GetString("PuzleCultivos_Nombre", "");
+        if (nombreJugador == null)
+        {
+            nombreJugador = PlayerPrefs.GetString("PuzleCultivos_Nombre", "");
+            modoLan = PlayerPrefs.GetInt("PuzleCultivos_ModoLan", 0) == 1;
+        }
         enfocarNombre = !Application.isMobilePlatform;
         unirsePorTeclado = false;
         aparicionJugador.Clear();
@@ -438,7 +443,7 @@ public partial class Interfaz
         DibujarAmbiente(Mathf.Clamp01((Time.time - tPantalla) * 2f));
         if (aparicionJugador.Count > 0) aparicionJugador.Clear();
         float w = Mathf.Min(sa.width - u * 0.6f, u * 8.4f);
-        float h = u * 10.2f;
+        float h = u * 11.3f;
         Matrix4x4 prev;
         Rect r = AbrirPanel(w, h, Textos.T("online.title"), out prev);
         BotonAjustesPanel(r);
@@ -475,6 +480,26 @@ public partial class Interfaz
             return;
         }
 
+        // Dos opciones: Online (por Internet, con Unity Relay) o LAN (misma red, sin Internet).
+        float wPestana = (ancho - u * 0.2f) / 2f;
+        for (int i = 0; i < 2; i++)
+        {
+            bool lan = i == 1;
+            bool activa = modoLan == lan;
+            Rect pestana = new Rect(x + i * (wPestana + u * 0.2f), y, wPestana, u * 0.95f);
+            if (Boton(pestana, activa ? Amarillo : Crema, null, null, MarronTexto) && !activa)
+            {
+                modoLan = lan;
+                PlayerPrefs.SetInt("PuzleCultivos_ModoLan", lan ? 1 : 0);
+                sup.Salir();   // borra el error del otro modo
+            }
+            Texto(new Rect(pestana.x, pestana.y + u * 0.05f, pestana.width, u * 0.5f), Textos.T(lan ? "online.modeLan" : "online.modeOnline"),
+                u * 0.32f, MarronTexto, TextAnchor.MiddleCenter, true, false);
+            Texto(new Rect(pestana.x, pestana.y + u * 0.5f, pestana.width, u * 0.35f), Textos.T(lan ? "online.modeLanHint" : "online.modeOnlineHint"),
+                u * 0.2f, new Color(MarronTexto.r, MarronTexto.g, MarronTexto.b, activa ? 0.9f : 0.6f), TextAnchor.MiddleCenter, false, false);
+        }
+        y += u * 1.15f;
+
         string foco = GUI.GetNameOfFocusedControl();
         Texto(new Rect(x, y, ancho, u * 0.5f), Textos.T("online.name"), u * 0.3f, foco == CampoNombre ? MenuVerde : MarronTexto, TextAnchor.MiddleLeft, true, false);
         y += u * 0.55f;
@@ -491,14 +516,14 @@ public partial class Interfaz
         {
             PlayerPrefs.SetString("PuzleCultivos_Nombre", nombreJugador);
             GUIUtility.keyboardControl = 0;
-            sup.CrearSala(nombreJugador);
+            sup.CrearSala(nombreJugador, modoLan);
         }
         y += u * 1.5f;
 
-        Texto(new Rect(x, y, ancho, u * 0.5f), Textos.T("online.codePrompt"), u * 0.28f, foco == CampoCodigo ? MenuVerde : MarronTexto, TextAnchor.MiddleCenter, foco == CampoCodigo, false);
+        Texto(new Rect(x, y, ancho, u * 0.5f), Textos.T(modoLan ? "online.codePromptLan" : "online.codePrompt"), u * 0.28f, foco == CampoCodigo ? MenuVerde : MarronTexto, TextAnchor.MiddleCenter, foco == CampoCodigo, false);
         y += u * 0.6f;
         float wCampo = ancho - u * 2.9f;
-        Campo(new Rect(x, y + u * 0.15f, wCampo, u * 0.9f), ref codigoSala, 15, true, CampoCodigo, Textos.T("online.codePlaceholder"));
+        Campo(new Rect(x, y + u * 0.15f, wCampo, u * 0.9f), ref codigoSala, 15, true, CampoCodigo, Textos.T(modoLan ? "online.codePlaceholderLan" : "online.codePlaceholder"));
         bool hayCodigo = !string.IsNullOrEmpty(codigoSala) && codigoSala.Trim().Length > 0;
         bool unirseTeclado = unirsePorTeclado;
         unirsePorTeclado = false;
@@ -507,13 +532,13 @@ public partial class Interfaz
         {
             PlayerPrefs.SetString("PuzleCultivos_Nombre", nombreJugador);
             GUIUtility.keyboardControl = 0;
-            sup.Unirse(codigoSala, nombreJugador);
+            sup.Unirse(codigoSala, nombreJugador, modoLan);
         }
         y += u * 1.45f;
 
         if (string.IsNullOrEmpty(sup.Error))
         {
-            string ayuda = Textos.T(hayNombre ? "online.help" : "online.nameHelp");
+            string ayuda = Textos.T(hayNombre ? (modoLan ? "online.helpLan" : "online.help") : "online.nameHelp");
             Texto(new Rect(x, y, ancho, u * 0.6f), ayuda, u * 0.27f, MarronTexto, TextAnchor.MiddleCenter, false, false);
         }
         else
@@ -552,7 +577,7 @@ public partial class Interfaz
         float h = altoSalaMostrado;
 
         Matrix4x4 prev;
-        Rect r = AbrirPanel(w, h, Textos.T("online.roomTitle"), out prev);
+        Rect r = AbrirPanel(w, h, Textos.T(sup.EsLan ? "online.roomTitleLan" : "online.roomTitle"), out prev);
         BotonAjustesPanel(r);
         float x = r.x + x0;
         float y = r.y + u * 1.3f;

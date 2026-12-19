@@ -3,7 +3,8 @@ using UnityEngine;
 
 // Genera puzles aleatorios para el modo Supervivencia y calcula cuántos cubos hacen falta
 // como mínimo (con las mismas reglas que el juego: tierra árida y muros).
-// Introduce primavera, verano, otoño e invierno. Solo lo usa el anfitrión; los demás reciben el puzle ya hecho.
+// Introduce primavera, verano, otoño, invierno y, en el último puzle online, las mecánicas de Extra.
+// Solo lo usa el anfitrión; los demás reciben el puzle ya hecho.
 public static class GeneradorPuzles
 {
     public class Puzle
@@ -11,7 +12,7 @@ public static class GeneradorPuzles
         public string[] filas;
         public int cubos;
         public float tiempo;
-        public int mundo;   // Levels.Primavera, Verano, Otono o Invierno
+        public int mundo;   // Levels.Primavera, Verano, Otono, Invierno o Extra
     }
 
     const int LimiteNodos = 250000;   // el solver se corta aquí (determinista, no depende del móvil)
@@ -63,21 +64,91 @@ public static class GeneradorPuzles
         return mejor;
     }
 
-    // Diez niveles de la campaña con mínimos estrictamente crecientes: 2 hasta 11.
-    // Elegir entre los que comparten dificultad mantiene variedad sin perder la progresión.
-    public static Puzle GenerarCompeticion(int ronda, int semilla)
+    // Multijugador: diez puzles aleatorios en cuatro tramos.
+    //  - Rondas 1-3: fáciles, 30 s (primavera, tablero pequeño, 2-3 cubos).
+    //  - Rondas 4-6: intermedios, 60 s (verano u otoño al azar, 4-5 cubos).
+    //  - Rondas 7-9: difíciles, 90 s (verano, otoño o invierno al azar, 6-8 cubos).
+    //  - Ronda 10: como los niveles Extra, con todas las mecánicas (tierra árida, rocas,
+    //    piedras muro y cubos congelados), 120 s.
+    public const int RondasOnline = 10;
+
+    public static int Tramo(int ronda)
     {
-        int objetivo = Mathf.Clamp(ronda, 1, 10) + 1;
-        var candidatos = new List<LevelData>();
-        foreach (var nivel in Levels.Todos)
-            if (nivel.mundo != Levels.Extra && nivel.cubos == objetivo && (ronda > 3 || nivel.mundo == Levels.Primavera))
-                candidatos.Add(nivel);
-        if (candidatos.Count == 0) throw new System.InvalidOperationException("No hay puzle para la ronda " + ronda);
-        var elegido = candidatos[new System.Random(semilla).Next(candidatos.Count)];
-        int ancho = 0;
-        foreach (string fila in elegido.filas) ancho = Mathf.Max(ancho, fila.Length);
-        float tiempo = Mathf.Round(35f + objetivo * 8f + ancho * elegido.filas.Length * 0.35f);
-        return new Puzle { filas = elegido.filas, cubos = elegido.cubos, mundo = elegido.mundo, tiempo = tiempo };
+        ronda = Mathf.Clamp(ronda, 1, RondasOnline);
+        return ronda >= RondasOnline ? 3 : (ronda - 1) / 3;
+    }
+
+    public static float TiempoOnline(int ronda)
+    {
+        switch (Tramo(ronda))
+        {
+            case 0: return 30f;
+            case 1: return 60f;
+            case 2: return 90f;
+            default: return 120f;
+        }
+    }
+
+    public static Puzle GenerarOnline(int ronda, int semilla)
+    {
+        var rnd = new System.Random(semilla);
+        int tramo = Tramo(ronda);
+        int mundo, w, h, minCubos, maxCubos;
+        float rocas, muros = 0f, aridas = 0f;
+        switch (tramo)
+        {
+            case 0:
+                mundo = Levels.Primavera; w = 5 + rnd.Next(2); h = 4; rocas = 0.18f; minCubos = 2; maxCubos = 3;
+                break;
+            case 1:
+                mundo = rnd.Next(2) == 0 ? Levels.Verano : Levels.Otono;
+                w = 6 + rnd.Next(2); h = 5; rocas = 0.2f; minCubos = 4; maxCubos = 5;
+                break;
+            case 2:
+                int r = rnd.Next(3);
+                mundo = r == 0 ? Levels.Verano : (r == 1 ? Levels.Otono : Levels.Invierno);
+                w = 7 + rnd.Next(2); h = 6; rocas = 0.22f; minCubos = 6; maxCubos = 8;
+                break;
+            default:
+                mundo = Levels.Extra; w = 8; h = 6 + rnd.Next(2); rocas = 0.2f; minCubos = 7; maxCubos = 10;
+                muros = 0.07f; aridas = 0.2f;
+                break;
+        }
+        if (mundo == Levels.Verano) aridas = 0.25f;
+        if (mundo == Levels.Otono) muros = 0.08f;
+
+        Puzle mejor = null;
+        int distanciaMejor = int.MaxValue;
+        for (int intento = 0; intento < 30; intento++)
+        {
+            string[] filas = Mapa(w, h, rocas, muros, aridas, rnd);
+            int tierra = 0, muro = 0;
+            bool arida = false;
+            foreach (var f in filas) foreach (char c in f)
+            {
+                if (ReglasRiego.EsFertil(ReglasRiego.DesdeCaracter(c))) tierra++;
+                if (c == 'A') arida = true;
+                if (c == 'M') muro++;
+            }
+            if (tierra < w * h * 0.45f || (aridas > 0f && !arida) || (muros > 0f && muro == 0)) continue;
+            int cubos = CubosMinimos(filas);
+            if (cubos < 2) continue;
+            int distancia = cubos < minCubos ? minCubos - cubos : (cubos > maxCubos ? cubos - maxCubos : 0);
+            if (distancia < distanciaMejor)
+            {
+                distanciaMejor = distancia;
+                mejor = new Puzle { filas = filas, cubos = cubos, mundo = mundo, tiempo = TiempoOnline(ronda) };
+                if (distancia == 0) break;
+            }
+        }
+        if (mejor == null)
+        {
+            // caso de emergencia (casi imposible): un campo sin obstáculos
+            var filas = new string[h];
+            for (int y = 0; y < h; y++) filas[y] = new string('.', w);
+            mejor = new Puzle { filas = filas, cubos = CubosMinimos(filas), mundo = Levels.Primavera, tiempo = TiempoOnline(ronda) };
+        }
+        return mejor;
     }
 
     static string[] Mapa(int w, int h, float pRoca, float pMuro, float pArida, System.Random rnd)

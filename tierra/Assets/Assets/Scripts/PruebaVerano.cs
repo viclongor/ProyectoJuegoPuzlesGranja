@@ -691,12 +691,25 @@ sealed class PruebaVerano : MonoBehaviour
 
     void PuntuacionMultijugador()
     {
-        for (int ronda = 1; ronda <= global::Supervivencia.TotalRondas; ronda++)
-        {
-            var p = GeneradorPuzles.GenerarCompeticion(ronda, 17);
-            Comprobar(p.cubos == ronda + 1 && p.tiempo > 0f && GeneradorPuzles.CubosMinimos(p.filas) == p.cubos,
-                "dificultad creciente de la ronda " + ronda);
-        }
+        float[] tiempos = { 30f, 30f, 30f, 60f, 60f, 60f, 90f, 90f, 90f, 120f };
+        foreach (int semilla in new[] { 17, 4242, 99991 })
+            for (int ronda = 1; ronda <= global::Supervivencia.TotalRondas; ronda++)
+            {
+                var p = GeneradorPuzles.GenerarOnline(ronda, semilla + ronda * 7919);
+                int tramo = GeneradorPuzles.Tramo(ronda);
+                bool mundoOk = tramo == 0 ? p.mundo == Levels.Primavera
+                    : tramo == 1 ? (p.mundo == Levels.Verano || p.mundo == Levels.Otono)
+                    : tramo == 2 ? (p.mundo == Levels.Verano || p.mundo == Levels.Otono || p.mundo == Levels.Invierno)
+                    : p.mundo == Levels.Extra;
+                string todo = string.Join("", p.filas);
+                bool mecanicasOk = tramo < 3 || (todo.IndexOf('A') >= 0 && todo.IndexOf('M') >= 0 && todo.IndexOf('#') >= 0);
+                Comprobar(p.tiempo == tiempos[ronda - 1] && mundoOk && mecanicasOk && p.cubos >= 2 &&
+                          GeneradorPuzles.CubosMinimos(p.filas) == p.cubos,
+                    "puzle online aleatorio de la ronda " + ronda + " (semilla " + semilla + ", " + p.cubos + " cubos)");
+            }
+        Comprobar(string.Join("/", GeneradorPuzles.GenerarOnline(1, 1).filas) != string.Join("/", GeneradorPuzles.GenerarOnline(1, 2).filas) ||
+                  string.Join("/", GeneradorPuzles.GenerarOnline(1, 3).filas) != string.Join("/", GeneradorPuzles.GenerarOnline(1, 4).filas),
+            "los puzles online cambian con la semilla");
         var sup = gm.GetComponent<global::Supervivencia>();
         var tipo = typeof(global::Supervivencia);
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
