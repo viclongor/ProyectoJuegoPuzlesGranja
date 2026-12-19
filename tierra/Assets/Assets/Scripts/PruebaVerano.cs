@@ -673,7 +673,7 @@ sealed class PruebaVerano : MonoBehaviour
 
     void TableroEspectador()
     {
-        Comprobar(Supervivencia.MaxJugadores == 20, "límite de 20 jugadores");
+        Comprobar(global::Supervivencia.MaxJugadores == 20, "límite de 20 jugadores");
         gm.CargarPuzle(new LevelData { mundo = Levels.Verano, cubos = 2, filas = new[] { ".A.#.", "....." } });
         var celdas = new System.Collections.Generic.List<Vector2Int> { V(0, 0), V(0, 0), V(3, 1), V(99, 99) };
         gm.MostrarTableroAjeno(celdas, true);

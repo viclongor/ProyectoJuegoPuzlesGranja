@@ -102,6 +102,9 @@ jobs:
               print('::warning::No se capturó la salida de Docker/Unity.')
           else:
               lines = path.read_text(errors='replace').splitlines()
+              errores_cs = [line[max(0, line.find('Assets/Assets/Scripts/')):][:700] for line in lines if re.search(r'error CS\d+', line, re.I)]
+              if errores_cs:
+                  print('::error::' + redact('Errores de C#:\n' + '\n'.join(errores_cs[:4])))
               pattern = re.compile(r'error CS\d+|\berror\s*[: ]|\b\w*Exception\b|build failed|error building|compilaci[oó]n de Android|no se pudo|could not|access denied|insufficient|not supported|not found|what went wrong', re.I)
               indices = set()
               for index, line in enumerate(lines):
