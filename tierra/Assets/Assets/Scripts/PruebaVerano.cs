@@ -779,7 +779,7 @@ sealed class PruebaVerano : MonoBehaviour
             foreach (int ronda in veranos)
             {
                 var p = GeneradorPuzles.Generar(ronda, semilla);
-                Comprobar(p.mundo == Levels.Verano && p.cubos >= minimo && p.tiempo > 0 && Tiene(p.filas, 'A') && !Tiene(p.filas, 'M'), "verano sin muros en supervivencia: " + ronda);
+                Comprobar(p.mundo == Levels.Verano && p.cubos >= 2 && p.tiempo > 0 && Tiene(p.filas, 'A') && !Tiene(p.filas, 'M'), "verano sin muros en supervivencia: " + ronda);
             }
             foreach (int ronda in otonos)
             {
@@ -789,7 +789,7 @@ sealed class PruebaVerano : MonoBehaviour
             foreach (int ronda in inviernos)
             {
                 var p = GeneradorPuzles.Generar(ronda, semilla);
-                Comprobar(p.mundo == Levels.Invierno && p.cubos >= minimo && p.tiempo > 0 && !Tiene(p.filas, 'A') && !Tiene(p.filas, 'M'), "invierno sin árida ni muros en supervivencia: " + ronda);
+                Comprobar(p.mundo == Levels.Invierno && p.cubos >= 2 && p.tiempo > 0 && !Tiene(p.filas, 'A') && !Tiene(p.filas, 'M'), "invierno sin árida ni muros en supervivencia: " + ronda);
             }
         }
     }
