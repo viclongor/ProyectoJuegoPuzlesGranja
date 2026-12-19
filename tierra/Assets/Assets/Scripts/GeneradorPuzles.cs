@@ -93,29 +93,32 @@ public static class GeneradorPuzles
     {
         var rnd = new System.Random(semilla);
         int tramo = Tramo(ronda);
+        // Tamaños calibrados con el solver: cada cubo moja hasta 5×5 casillas, así que el tablero
+        // tiene que crecer con el número de cubos buscado (la tierra árida necesita más).
         int mundo, w, h, minCubos, maxCubos;
-        float rocas, muros = 0f, aridas = 0f;
+        float rocas = 0.2f, muros = 0f, aridas = 0f;
         switch (tramo)
         {
             case 0:
-                mundo = Levels.Primavera; w = 5 + rnd.Next(2); h = 4; rocas = 0.18f; minCubos = 2; maxCubos = 3;
+                mundo = Levels.Primavera; w = 7 + rnd.Next(2); h = 5; rocas = 0.18f; minCubos = 2; maxCubos = 3;
                 break;
             case 1:
-                mundo = rnd.Next(2) == 0 ? Levels.Verano : Levels.Otono;
-                w = 6 + rnd.Next(2); h = 5; rocas = 0.2f; minCubos = 4; maxCubos = 5;
+                mundo = rnd.Next(2) == 0 ? Levels.Verano : Levels.Otono; minCubos = 4; maxCubos = 5;
+                if (mundo == Levels.Verano) { w = 8; h = 5; aridas = 0.25f; }
+                else { w = 10; h = 6; muros = 0.08f; }
                 break;
             case 2:
                 int r = rnd.Next(3);
-                mundo = r == 0 ? Levels.Verano : (r == 1 ? Levels.Otono : Levels.Invierno);
-                w = 7 + rnd.Next(2); h = 6; rocas = 0.22f; minCubos = 6; maxCubos = 8;
+                mundo = r == 0 ? Levels.Verano : (r == 1 ? Levels.Otono : Levels.Invierno); minCubos = 6; maxCubos = 8;
+                if (mundo == Levels.Verano) { w = 9; h = 6; aridas = 0.25f; }
+                else if (mundo == Levels.Otono) { w = 11; h = 7; muros = 0.1f; }
+                else { w = 11; h = 9; rocas = 0.22f; }
                 break;
             default:
-                mundo = Levels.Extra; w = 8; h = 6 + rnd.Next(2); rocas = 0.2f; minCubos = 7; maxCubos = 10;
+                mundo = Levels.Extra; w = 10; h = 7; minCubos = 7; maxCubos = 10;
                 muros = 0.07f; aridas = 0.2f;
                 break;
         }
-        if (mundo == Levels.Verano) aridas = 0.25f;
-        if (mundo == Levels.Otono) muros = 0.08f;
 
         Puzle mejor = null;
         int distanciaMejor = int.MaxValue;
