@@ -6,10 +6,10 @@ on:
     branches:
       - master
       - arena/bbabcc01-proyectojuegopuzlesgranja
+      - Concurso
     paths:
       - 'tierra/**'
       - 'scripts/build-linux.sh'
-      - 'scripts/test-lan.py'
       - 'scripts/test-verano.py'
       - '.github/workflows/linux.yml'
 
@@ -69,7 +69,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: tierra/Library
-          key: unity-linux-lan-${{ hashFiles('tierra/Assets/**', 'tierra/Packages/**', 'tierra/ProjectSettings/**') }}
+          key: unity-linux-${{ hashFiles('tierra/Assets/**', 'tierra/Packages/**', 'tierra/ProjectSettings/**') }}
 
       - name: Compilar con Unity
         uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00 # v4.8.2
@@ -130,15 +130,6 @@ jobs:
       - name: Probar los 90 niveles y el desbloqueo en Unity
         timeout-minutes: 5
         run: python3 scripts/test-verano.py --player build/StandaloneLinux64 --solo-unity
-
-      - name: Probar LAN con un anfitrión y dos clientes
-        timeout-minutes: 5
-        run: |
-          if command -v xvfb-run >/dev/null && command -v xauth >/dev/null; then
-            xvfb-run -a python3 scripts/test-lan.py build/StandaloneLinux64
-          else
-            python3 scripts/test-lan.py build/StandaloneLinux64
-          fi
 
       - name: Empaquetar el ejecutable y sus datos
         run: bash scripts/build-linux.sh --package-only build/StandaloneLinux64

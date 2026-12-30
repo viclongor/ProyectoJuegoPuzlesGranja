@@ -1,7 +1,7 @@
 using UnityEngine;
 
-public enum PistaMusica { Menu, Primavera, Verano, Otono, Invierno, Extra, Online }
-public enum Sonido { Boton, Cubo, Recoger, Error, Victoria, Reiniciar, Deshacer, Cuenta, InicioRonda, FinRonda }
+public enum PistaMusica { Menu, Primavera, Verano, Otono, Invierno, Extra }
+public enum Sonido { Boton, Cubo, Recoger, Error, Victoria, Reiniciar, Deshacer }
 
 // Música y efectos originales sintetizados en el juego: no necesitan archivos ni conexión a Internet.
 public sealed class AudioJuego : MonoBehaviour
@@ -10,8 +10,8 @@ public sealed class AudioJuego : MonoBehaviour
     public const int Frecuencia = 22050;
     const float DosPi = Mathf.PI * 2f;
 
-    readonly AudioClip[] musica = new AudioClip[7];
-    readonly AudioClip[] efectos = new AudioClip[10];
+    readonly AudioClip[] musica = new AudioClip[6];
+    readonly AudioClip[] efectos = new AudioClip[7];
     AudioSource fuenteA, fuenteB, fuenteEfectos, activa, anterior;
     float mezcla = 1f;
     bool iniciada;
@@ -123,8 +123,6 @@ public sealed class AudioJuego : MonoBehaviour
                 return new TemaMusical { bpm = 66f, baseNota = 60, timbre = 3, acordes = new[] { 0, 3, 8, 7, 0, 3, 10, 7 }, melodia = new[] { 0, 7, 12, 10, 7, 3, 5, 7, 0, 3, 7, 10, 12, 7, 3, 0 }, menor = true, suave = true };
             case PistaMusica.Extra:
                 return new TemaMusical { bpm = 74f, baseNota = 62, timbre = 4, acordes = new[] { 0, 5, 8, 10, 0, 3, 5, 7 }, melodia = new[] { 0, 7, 10, 12, 14, 12, 10, 7, 3, 7, 10, 12, 10, 7, 5, 3 }, menor = true, bateria = true };
-            case PistaMusica.Online:
-                return new TemaMusical { bpm = 126f, baseNota = 57, timbre = 5, acordes = new[] { 0, 3, 7, 5, 0, 8, 10, 7 }, melodia = new[] { 0, 7, 12, 7, 10, 7, 5, 3, 0, 7, 12, 15, 12, 10, 7, 3 }, menor = true, bateria = true };
             default:
                 return new TemaMusical { bpm = 76f, baseNota = 60, timbre = 1, acordes = new[] { 0, 5, 9, 7, 0, 5, 2, 7 }, melodia = new[] { 0, 4, 7, 9, 7, 4, 2, 4, 0, 4, 7, 9, 12, 9, 7, 4 }, suave = true };
         }
@@ -147,14 +145,9 @@ public sealed class AudioJuego : MonoBehaviour
             Pad(datos, inicio, beat * 4f, raiz - 12 + 7, 0.028f, semilla + 2);
             for (int b = 0; b < 4; b++)
             {
-                if (b == 0 || b == 2 || (pista == PistaMusica.Online && b == 3))
+                if (b == 0 || b == 2)
                     Nota(datos, inicio + b * beat, beat * 0.75f, raiz - 24, 0.18f, 6, semilla);
-                if (tema.bateria && pista == PistaMusica.Online)
-                {
-                    if (b == 0 || b == 2) Percusion(datos, inicio + b * beat, 0, 0.21f, semilla + b);
-                    if (b == 1 || b == 3) Percusion(datos, inicio + b * beat, 1, 0.13f, semilla + b);
-                }
-                else if (tema.bateria && b == 0 && pista == PistaMusica.Verano)
+                if (tema.bateria && b == 0 && pista == PistaMusica.Verano)
                     Percusion(datos, inicio, 0, 0.075f, semilla);
             }
             for (int paso = 0; paso < 8; paso++)
@@ -164,8 +157,8 @@ public sealed class AudioJuego : MonoBehaviour
                 int nota = tema.baseNota + 12 + tema.melodia[indice];
                 float volumen = (paso % 2 == 0 ? 0.19f : 0.13f) * (bar >= 4 ? 1.06f : 1f);
                 Nota(datos, inicio + paso * beat * 0.5f, beat * (tema.timbre == 3 ? 1.05f : 0.72f), nota, volumen, tema.timbre, semilla + paso);
-                if (tema.bateria && (pista == PistaMusica.Online || (pista == PistaMusica.Verano && paso % 2 == 1)))
-                    Percusion(datos, inicio + paso * beat * 0.5f, 2, pista == PistaMusica.Online ? 0.055f : 0.025f, semilla + paso);
+                if (tema.bateria && pista == PistaMusica.Verano && paso % 2 == 1)
+                    Percusion(datos, inicio + paso * beat * 0.5f, 2, 0.025f, semilla + paso);
             }
             if (pista == PistaMusica.Extra && bar % 2 == 0)
                 Nota(datos, inicio + beat * 3.5f, beat * 1.3f, raiz + 19, 0.065f, 3, semilla + 7);
@@ -176,7 +169,7 @@ public sealed class AudioJuego : MonoBehaviour
 
     public static AudioClip CrearEfecto(Sonido sonido)
     {
-        float duracion = sonido == Sonido.Victoria ? 0.9f : (sonido == Sonido.FinRonda ? 0.65f : (sonido == Sonido.Cubo ? 0.48f : 0.28f));
+        float duracion = sonido == Sonido.Victoria ? 0.9f : (sonido == Sonido.Cubo ? 0.48f : 0.28f);
         var datos = new float[Mathf.CeilToInt(duracion * Frecuencia)];
         switch (sonido)
         {
@@ -189,9 +182,6 @@ public sealed class AudioJuego : MonoBehaviour
                 NotaEfecto(datos, 0f, 0.35f, 523.25f, 0.25f, 3); NotaEfecto(datos, 0.14f, 0.35f, 659.25f, 0.25f, 3); NotaEfecto(datos, 0.28f, 0.4f, 783.99f, 0.25f, 3); NotaEfecto(datos, 0.45f, 0.45f, 1046.5f, 0.22f, 3); break;
             case Sonido.Reiniciar: NotaEfecto(datos, 0f, 0.18f, 660f, 0.2f, 1); NotaEfecto(datos, 0.1f, 0.18f, 440f, 0.18f, 1); break;
             case Sonido.Deshacer: NotaEfecto(datos, 0f, 0.18f, 540f, 0.22f, 1); NotaEfecto(datos, 0.08f, 0.17f, 400f, 0.16f, 1); break;
-            case Sonido.Cuenta: NotaEfecto(datos, 0f, 0.12f, 760f, 0.2f, 3); break;
-            case Sonido.InicioRonda: NotaEfecto(datos, 0f, 0.18f, 660f, 0.25f, 3); NotaEfecto(datos, 0.13f, 0.18f, 990f, 0.22f, 3); break;
-            case Sonido.FinRonda: NotaEfecto(datos, 0f, 0.25f, 392f, 0.22f, 3); NotaEfecto(datos, 0.2f, 0.4f, 261.63f, 0.2f, 3); break;
         }
         Normalizar(datos, 0.8f);
         return Clip("L'horta - " + sonido, datos);

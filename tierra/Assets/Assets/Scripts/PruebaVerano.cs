@@ -48,9 +48,6 @@ sealed class PruebaVerano : MonoBehaviour
             CampanaInvierno();
             ExtraIntegracion();
             CampanaExtra();
-            Supervivencia();
-            TableroEspectador();
-            PuntuacionMultijugador();
             Debug.Log("MUNDOS_TEST_OK 90");
             correcto = true;
         }
@@ -365,7 +362,7 @@ sealed class PruebaVerano : MonoBehaviour
     {
         Comprobar(soluciones.Length == d.cubos && GeneradorPuzles.EsSolucion(d.filas, soluciones), "solución de " + d.nombre);
         int calculado = GeneradorPuzles.CubosMinimos(d.filas);
-        // El solver de supervivencia tiene un límite de nodos: en mapas grandes sin árida
+        // El solver tiene un límite de nodos: en mapas grandes sin árida
         // puede devolver una cota superior. El mínimo exacto de todos se verifica en Python.
         Comprobar(calculado >= d.cubos && (!Tiene(d.filas, 'A') || calculado == d.cubos), "mínimo de " + d.nombre + ": " + calculado + " (esperado " + d.cubos + ")");
         gm.CargarPuzle(d);
@@ -502,7 +499,7 @@ sealed class PruebaVerano : MonoBehaviour
         gm.CargarNivel(Levels.PrimerNivel(Levels.Extra), true);
         Accion(2, Levels.Todos[80].filas.Length - 2);
         gm.Reiniciar();
-        Comprobar(gm.Modo == ModoJuego.Normal && gm.MundoActual == Levels.Extra && gm.CubosRestantes == Levels.Todos[80].cubos && gm.Mojadas == 0,
+        Comprobar(gm.EnCampana && gm.MundoActual == Levels.Extra && gm.CubosRestantes == Levels.Todos[80].cubos && gm.Mojadas == 0,
             "reiniciar también funciona en un nivel normal del extra");
     }
 
@@ -615,15 +612,10 @@ sealed class PruebaVerano : MonoBehaviour
             PlayerPrefs.SetInt(Ajustes.ClaveIdioma, 1);
             Ajustes.Cargar();
             Comprobar(Ajustes.Idioma == Idioma.Valenciano, "idioma anterior conservado como valenciano");
-            Comprobar(Textos.T("menu.settings") == "Configuració" && Textos.Mundo(Levels.Verano) == "Estiu" && Textos.Nivel(0) == "Primer reg" && Textos.Numero(1.5f) == "1,5", "valenciano inmediato");
+            Comprobar(Textos.T("menu.settings") == "Configuració" && Textos.Mundo(Levels.Verano) == "Estiu" && Textos.Nivel(0) == "Primer reg", "valenciano inmediato");
             Comprobar(Textos.T("hint.first").Contains("poal") && Textos.T("msg.frozen").Contains("este poal") && Textos.Nivel(20).Contains("poal") && Textos.DescripcionMundo(Levels.Verano).Contains("poals"), "vocabulario valenciano en pistas, mensajes y niveles");
-            var sup = gm.GetComponent<Supervivencia>();
-            var fijar = typeof(Supervivencia).GetMethod("FijarError", BindingFlags.Instance | BindingFlags.NonPublic);
-            var limpiar = typeof(Supervivencia).GetMethod("LimpiarError", BindingFlags.Instance | BindingFlags.NonPublic);
-            if (fijar != null && limpiar != null) { fijar.Invoke(sup, new object[] { "online.badCode", new object[0] }); Comprobar(sup.Error == Textos.T("online.badCode"), "error LAN en valenciano"); }
             Ajustes.CambiarIdioma(Idioma.Ingles);
-            if (fijar != null && limpiar != null) { Comprobar(sup.Error == Textos.T("online.badCode"), "error LAN actualizado al inglés"); limpiar.Invoke(sup, null); }
-            Comprobar(Textos.T("menu.settings") == "Settings" && Textos.Mundo(Levels.Verano) == "Summer" && Textos.Nivel(0) == "First watering" && Textos.Numero(1.5f) == "1.5", "inglés inmediato");
+            Comprobar(Textos.T("menu.settings") == "Settings" && Textos.Mundo(Levels.Verano) == "Summer" && Textos.Nivel(0) == "First watering", "inglés inmediato");
             Ajustes.CambiarIdioma(Idioma.Espanol);
             Comprobar(Textos.T("menu.settings") == "Ajustes" && Textos.Mundo(Levels.Verano) == "Verano" && Textos.Nivel(0) == "Primer riego", "español predeterminado");
             Ajustes.CambiarIdioma(Idioma.Valenciano);
@@ -669,82 +661,7 @@ sealed class PruebaVerano : MonoBehaviour
             Ajustes.CambiarResolucion(resolucion - Ajustes.IndiceResolucion);
             Ajustes.Guardar(); AudioJuego.Musica(pistaAnterior);
         }
-        Debug.Log("AJUSTES_TEST_OK 3 idiomas, 7 pistas y 10 efectos");
-    }
-
-    void TableroEspectador()
-    {
-        Comprobar(global::Supervivencia.MaxJugadores == 20, "límite de 20 jugadores");
-        gm.CargarPuzle(new LevelData { mundo = Levels.Verano, cubos = 2, filas = new[] { ".A.#.", "....." } });
-        var celdas = new System.Collections.Generic.List<Vector2Int> { V(0, 0), V(0, 0), V(3, 1), V(99, 99) };
-        gm.MostrarTableroAjeno(celdas, true);
-        Comprobar(gm.CeldasConAgua() == "0:0" && gm.CubosRestantes == 1 && !gm.Ganado, "espectador ignora duplicados, rocas y coordenadas inválidas");
-        celdas.Clear();
-        gm.MostrarTableroAjeno(celdas, false);
-        Comprobar(gm.CeldasConAgua() == "" && gm.CubosRestantes == 2 && !gm.Ganado, "espectador actualiza la retirada de agua sin ganar");
-        var limpiar = typeof(Supervivencia).GetMethod("LimpiarCeldas", BindingFlags.Static | BindingFlags.NonPublic);
-        Comprobar(limpiar != null && (string)limpiar.Invoke(null, new object[] { "0:0|x,1:2" }) == "0:0,1:2", "el mensaje de espectador no altera el protocolo");
-        Comprobar(((string)limpiar.Invoke(null, new object[] { new string('1', 600) })).Length == 512, "el mensaje de espectador está limitado");
-        gm.VolverModoNormal();
-        Debug.Log("ESPECTADOR_TEST_OK");
-    }
-
-    void PuntuacionMultijugador()
-    {
-        float[] tiempos = { 30f, 30f, 30f, 60f, 60f, 60f, 90f, 90f, 90f, 120f };
-        foreach (int semilla in new[] { 17, 4242, 99991 })
-            for (int ronda = 1; ronda <= global::Supervivencia.TotalRondas; ronda++)
-            {
-                var p = GeneradorPuzles.GenerarOnline(ronda, semilla + ronda * 7919);
-                int tramo = GeneradorPuzles.Tramo(ronda);
-                bool mundoOk = tramo == 0 ? p.mundo == Levels.Primavera
-                    : tramo == 3 ? p.mundo == Levels.Extra
-                    : p.mundo >= Levels.Primavera && p.mundo <= Levels.Extra;
-                int minimo = tramo == 0 ? 3 : (tramo == 1 ? 5 : (tramo == 2 ? 7 : 9));
-                string todo = string.Join("", p.filas);
-                bool mecanicasOk = tramo < 3 || (todo.IndexOf('A') >= 0 && todo.IndexOf('M') >= 0 && todo.IndexOf('#') >= 0);
-                Comprobar(p.tiempo == tiempos[ronda - 1] && mundoOk && mecanicasOk && p.cubos >= minimo &&
-                          GeneradorPuzles.CubosMinimos(p.filas) == p.cubos,
-                    "puzle online aleatorio de la ronda " + ronda + " (semilla " + semilla + ", " + p.cubos + " cubos)");
-            }
-        Comprobar(string.Join("/", GeneradorPuzles.GenerarOnline(1, 1).filas) != string.Join("/", GeneradorPuzles.GenerarOnline(1, 2).filas) ||
-                  string.Join("/", GeneradorPuzles.GenerarOnline(1, 3).filas) != string.Join("/", GeneradorPuzles.GenerarOnline(1, 4).filas),
-            "los puzles online cambian con la semilla");
-        var sup = gm.GetComponent<global::Supervivencia>();
-        var tipo = typeof(global::Supervivencia);
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        tipo.GetProperty("EsAnfitrion").SetValue(sup, true, null);
-        tipo.GetProperty("Estado").SetValue(sup, EstadoOnline.Jugando, null);
-        tipo.GetProperty("Ronda").SetValue(sup, 1, null);
-        tipo.GetProperty("TiempoTotal").SetValue(sup, 20f, null);
-        tipo.GetField("rondaAbierta", flags).SetValue(sup, true);
-        sup.Jugadores.Clear();
-        sup.Jugadores.Add(new JugadorInfo { id = 0, nombre = "Ana" });
-        sup.Jugadores.Add(new JugadorInfo { id = 1, nombre = "Pau" });
-        sup.Jugadores.Add(new JugadorInfo { id = 2, nombre = "Mar" });
-        var procesar = tipo.GetMethod("Procesar", flags);
-        procesar.Invoke(sup, new object[] { 1UL, "HECHO|1|1|8.0" });
-        procesar.Invoke(sup, new object[] { 0UL, "HECHO|1|1|9.0" });
-        procesar.Invoke(sup, new object[] { 1UL, "HECHO|1|1|8.0" });
-        Comprobar(sup.Jugadores.Find(j => j.id == 1).puntos == 60 && sup.Jugadores.Find(j => j.id == 0).puntos == 55,
-            "los puntos dependen del tiempo que sobra y los mensajes duplicados no puntúan");
-        Comprobar(global::Supervivencia.PuntosPorTiempo(0f, 20f) == global::Supervivencia.PuntosMaximos &&
-                  global::Supervivencia.PuntosPorTiempo(20f, 20f) == global::Supervivencia.PuntosMinimos &&
-                  global::Supervivencia.PuntosPorTiempo(25f, 20f) == global::Supervivencia.PuntosMinimos,
-            "resolver al instante da el máximo y al límite el mínimo");
-        tipo.GetMethod("CerrarRonda", flags).Invoke(sup, null);
-        Comprobar(sup.Jugadores.Find(j => j.id == 2).Vivo && sup.Jugadores.Find(j => j.id == 2).puntos == 0 &&
-                  sup.Jugadores.Find(j => j.id == 2).estado == 2,
-            "no resolver no da puntos y el jugador sigue en la partida");
-        Comprobar((float)tipo.GetField("tProximaRonda", flags).GetValue(sup) > 0f, "continúa la partida antes del décimo puzle");
-        tipo.GetProperty("Ronda").SetValue(sup, 10, null);
-        tipo.GetMethod("CerrarRonda", flags).Invoke(sup, null);
-        Comprobar((float)tipo.GetField("tFin", flags).GetValue(sup) > 0f, "termina después del décimo puzle");
-        tipo.GetMethod("TerminarPartida", flags).Invoke(sup, null);
-        Comprobar(sup.TextoFinal == Textos.T("online.winner", "Pau"), "el mayor puntaje determina el ganador");
-        sup.Salir();
-        gm.VolverModoNormal();
-        Debug.Log("PUNTOS_TEST_OK");
+        Debug.Log("AJUSTES_TEST_OK 3 idiomas, 6 pistas y 7 efectos");
     }
 
     static long FirmaAudio(AudioClip clip)
@@ -761,36 +678,5 @@ sealed class PruebaVerano : MonoBehaviour
             }
         }
         return energia > 0.1f ? firma : 0;
-    }
-
-    static void Supervivencia()
-    {
-        int[] primaveras = { 1, 2, 3, 5, 6, 9, 13 };
-        int[] veranos = { 4, 8, 12, 16 };
-        int[] otonos = { 7, 11, 15, 19 };
-        int[] inviernos = { 10, 14, 18, 22 };
-        foreach (int semilla in new[] { 17, 42, 99 })
-        {
-            foreach (int ronda in primaveras)
-            {
-                var p = GeneradorPuzles.Generar(ronda, semilla);
-                Comprobar(p.mundo == Levels.Primavera && !Tiene(p.filas, 'A') && !Tiene(p.filas, 'M'), "primavera en supervivencia: " + ronda);
-            }
-            foreach (int ronda in veranos)
-            {
-                var p = GeneradorPuzles.Generar(ronda, semilla);
-                Comprobar(p.mundo == Levels.Verano && p.cubos >= 2 && p.tiempo > 0 && Tiene(p.filas, 'A') && !Tiene(p.filas, 'M'), "verano sin muros en supervivencia: " + ronda);
-            }
-            foreach (int ronda in otonos)
-            {
-                var p = GeneradorPuzles.Generar(ronda, semilla);
-                Comprobar(p.mundo == Levels.Otono && Tiene(p.filas, 'M') && !Tiene(p.filas, 'A'), "otoño conserva muros en supervivencia: " + ronda);
-            }
-            foreach (int ronda in inviernos)
-            {
-                var p = GeneradorPuzles.Generar(ronda, semilla);
-                Comprobar(p.mundo == Levels.Invierno && p.cubos >= 2 && p.tiempo > 0 && !Tiene(p.filas, 'A') && !Tiene(p.filas, 'M'), "invierno sin árida ni muros en supervivencia: " + ronda);
-            }
-        }
     }
 }

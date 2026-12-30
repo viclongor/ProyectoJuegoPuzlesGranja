@@ -6,6 +6,7 @@ on:
     branches:
       - master
       - arena/bbabcc01-proyectojuegopuzlesgranja
+      - Concurso
     paths:
       - 'tierra/**'
       - 'scripts/build-windows.py'

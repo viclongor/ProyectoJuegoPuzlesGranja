@@ -2,7 +2,7 @@ using System;
 
 public enum TipoCasilla { Tierra, Roca, Muro, Arida }
 
-// Reglas compartidas entre el tablero, el tutorial y el generador de supervivencia.
+// Reglas compartidas entre el tablero, el tutorial y el comprobador de puzles.
 public static class ReglasRiego
 {
     public const int Radio = 2;

@@ -346,27 +346,6 @@ public class CasillaVista : MonoBehaviour
         coverOcupada = false;
     }
 
-    public void Arrancar()
-    {
-        Mostrada = Cobertura.Nada;
-        Reiniciar(ref coCover, AnimArrancar());
-    }
-
-    IEnumerator AnimArrancar()
-    {
-        coverOcupada = true;
-        Vector3 p0 = coverT.localPosition;
-        if (Fx.I != null) Fx.I.Polvo(transform.position + Vector3.down * 0.3f, new Color(0.55f, 0.4f, 0.27f), 6);
-        for (float t = 0f; t < 1f; t += Time.deltaTime / 0.3f)
-        {
-            coverT.localPosition = p0 + Vector3.up * 0.7f * Ease.OutCubic(t);
-            coverT.localRotation = Quaternion.Euler(0f, 0f, 50f * t);
-            coverR.color = new Color(1f, 1f, 1f, 1f - t);
-            yield return null;
-        }
-        LimpiarCover();
-    }
-
     public void Secar(float retardo)
     {
         Mostrada = Cobertura.Nada;

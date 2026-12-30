@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 
 public enum Cobertura { Nada, Agua, Cultivo }
-public enum ModoJuego { Normal, Supervivencia }
 
 // Puzle 2D de casillas:
 //  - Coloca cubos de agua (limitados) sobre la tierra.
@@ -54,8 +53,7 @@ public class GameManager : MonoBehaviour
     public bool HayAguaColocada { get { return CubosRestantes < CubosTotales; } }
     public int MundoActual { get { return datos != null ? datos.mundo : Levels.Primavera; } }
     public bool CubosCongelados { get { return Levels.Mundos[MundoActual].invierno || Levels.Mundos[MundoActual].extra; } }
-    public ModoJuego Modo { get; private set; }
-    public bool Bloqueado { get; set; }          // la supervivencia bloquea el tablero fuera de tiempo
+    public bool EnCampana { get; private set; }  // falso solo con los puzles sueltos de las pruebas
     public LevelData DatosActuales { get { return datos; } }
     LevelData datos;
     int semillaFondo;
@@ -103,10 +101,6 @@ public class GameManager : MonoBehaviour
         fondo = new GameObject("Fondo").AddComponent<Fondo>();
         ui = gameObject.AddComponent<Interfaz>();
         ui.gm = this;
-        var sup = gameObject.AddComponent<Supervivencia>();
-        sup.gm = this;
-        sup.ui = ui;
-        ui.sup = sup;
         ui.AbrirMenu();   // el juego empieza en el menú principal
 
         MigrarProgreso();
@@ -142,8 +136,7 @@ public class GameManager : MonoBehaviour
     // =====================================================================
     public void CargarNivel(int indice, bool reinicio = false)
     {
-        Modo = ModoJuego.Normal;
-        Bloqueado = false;
+        EnCampana = true;
         NivelActual = indice;
         PlayerPrefs.SetInt(ClaveNivel, indice);
         Montar(Levels.Todos[indice], indice * 31 + 7);
@@ -151,19 +144,12 @@ public class GameManager : MonoBehaviour
         if (!ui.EnMenuPrincipal) AudioJuego.Musica(AudioJuego.ParaMundo(datos.mundo));
     }
 
-    // Supervivencia: carga un puzle que no está en la lista de niveles.
+    // Carga un puzle que no está en la lista de niveles, sin tocar el progreso (lo usan las pruebas).
     public void CargarPuzle(LevelData puzle)
     {
-        Modo = ModoJuego.Supervivencia;
+        EnCampana = false;
         Montar(puzle, puzle.filas.Length * 131 + puzle.cubos * 17);
         ui.AlCargarPuzle();
-        AudioJuego.Musica(PistaMusica.Online);
-    }
-
-    // Vuelve al nivel guardado del modo normal (por ejemplo, al salir de la supervivencia).
-    public void VolverModoNormal()
-    {
-        CargarNivel(NivelParaContinuar(), true);
     }
 
     void Montar(LevelData d, int semilla)
@@ -323,7 +309,7 @@ public class GameManager : MonoBehaviour
     void ActualizarResaltado()
     {
         Vector2Int foco = pulsando ? celdaActual : (Application.isMobilePlatform ? Ninguna : hover);
-        bool hayFoco = Dentro(foco) && !Ganado && !ui.Modal && !Bloqueado;
+        bool hayFoco = Dentro(foco) && !Ganado && !ui.Modal;
         bool previewAgua = hayFoco && ReglasRiego.EsFertil(tipos[foco.x, foco.y])
                            && coberturas[foco.x, foco.y] == Cobertura.Nada && CubosRestantes > 0;
         float pulso = 0.75f + 0.25f * Mathf.Sin(Time.time * 6f);
@@ -372,7 +358,7 @@ public class GameManager : MonoBehaviour
 
     public void PulsarInicio(Vector2 pantalla, int boton)
     {
-        if (Ganado || Bloqueado) return;
+        if (Ganado) return;
         var celda = CeldaEn(pantalla);
         if (boton == 1) { if (Dentro(celda)) Quitar(celda.x, celda.y); return; }
         pulsando = true;
@@ -452,7 +438,7 @@ public class GameManager : MonoBehaviour
 
     void Accion(int x, int y)
     {
-        if (!Dentro(x, y) || Ganado || Bloqueado) return;
+        if (!Dentro(x, y) || Ganado) return;
 
         if (tipos[x, y] == TipoCasilla.Roca) { Error(x, y, Textos.T("msg.rock")); return; }
         if (tipos[x, y] == TipoCasilla.Muro) { Error(x, y, Textos.T("msg.wall")); return; }
@@ -480,7 +466,7 @@ public class GameManager : MonoBehaviour
 
     void Quitar(int x, int y)
     {
-        if (!Dentro(x, y) || Ganado || Bloqueado || coberturas[x, y] != Cobertura.Agua) return;
+        if (!Dentro(x, y) || Ganado || coberturas[x, y] != Cobertura.Agua) return;
         if (CubosCongelados) { Error(x, y, Textos.T("msg.frozen")); return; }
         Guardar();
         coberturas[x, y] = Cobertura.Nada;
@@ -494,7 +480,6 @@ public class GameManager : MonoBehaviour
 
     void DespuesDeAccion(int ox, int oy)
     {
-        AvisarCambioTablero();
         Mojadas = ContarMojadas();
         if (Mojadas < TotalFertil || Ganado) return;
 
@@ -514,9 +499,8 @@ public class GameManager : MonoBehaviour
                 }
         ui.Mostrar(Textos.T("msg.wet"));
 
-        if (Modo == ModoJuego.Supervivencia)
+        if (!EnCampana)
         {
-            if (Supervivencia.I != null) Supervivencia.I.AlResolver();
             StartCoroutine(SecuenciaVictoria(ox, oy, maxRetardo + 0.4f, false));
             return;
         }
@@ -564,7 +548,6 @@ public class GameManager : MonoBehaviour
     // =====================================================================
     public void Deshacer()
     {
-        if (Bloqueado || (Modo == ModoJuego.Supervivencia && Ganado)) return;
         if (CubosCongelados) { ui.Mostrar(Textos.T("msg.undoIce")); return; }
         if (historial.Count == 0) { ui.Mostrar(Textos.T("msg.undoNone")); return; }
         StopAllCoroutines();
@@ -579,81 +562,13 @@ public class GameManager : MonoBehaviour
                 if (ReglasRiego.EsFertil(tipos[x, y]))
                     vistas[x, y].Restaurar(coberturas[x, y], CubosQueRiegan(x, y));
         Mojadas = ContarMojadas();
-        AvisarCambioTablero();
     }
 
     public void Reiniciar()
     {
         AudioJuego.Reproducir(Sonido.Reiniciar);
-        if (Modo == ModoJuego.Normal) { CargarNivel(NivelActual, true); return; }
-        // supervivencia: vuelve a empezar el mismo puzle (el reloj sigue corriendo)
-        if (!Ganado && !Bloqueado && datos != null) { CargarPuzle(datos); AvisarCambioTablero(); }
-    }
-
-    // =====================================================================
-    // Supervivencia: compartir el tablero con los jugadores eliminados
-    // =====================================================================
-    void AvisarCambioTablero()
-    {
-        if (Modo == ModoJuego.Supervivencia && Supervivencia.I != null) Supervivencia.I.AlCambiarTablero();
-    }
-
-    // Cubos puestos como "x:y,x:y" (coordenadas del puzle, iguales para todos los jugadores).
-    public string CeldasConAgua()
-    {
-        if (coberturas == null) return "";
-        var sb = new System.Text.StringBuilder();
-        var inv = System.Globalization.CultureInfo.InvariantCulture;
-        for (int x = 0; x < ancho; x++)
-            for (int y = 0; y < alto; y++)
-                if (coberturas[x, y] == Cobertura.Agua)
-                {
-                    if (sb.Length > 0) sb.Append(',');
-                    sb.Append(x.ToString(inv)).Append(':').Append(y.ToString(inv));
-                }
-        return sb.ToString();
-    }
-
-    // Muestra en el tablero local los cubos de otro jugador (modo espectador). No cuenta como
-    // jugada propia: no toca el historial, no avisa al anfitrión y no resuelve la ronda.
-    // Con instantaneo = true (al cambiar de jugador) el tablero se pone de golpe; si no,
-    // los cubos nuevos caen y los quitados se recogen con su animación normal.
-    public void MostrarTableroAjeno(List<Vector2Int> aguas, bool instantaneo)
-    {
-        if (Modo != ModoJuego.Supervivencia || coberturas == null || vistas == null) return;
-        var agua = new bool[ancho, alto];
-        int puestos = 0;
-        foreach (var c in aguas)
-            if (Dentro(c) && ReglasRiego.EsFertil(tipos[c.x, c.y]) && !agua[c.x, c.y]) { agua[c.x, c.y] = true; puestos++; }
-
-        pulsando = false;
-        historial.Clear();
-        for (int x = 0; x < ancho; x++)
-            for (int y = 0; y < alto; y++)
-                coberturas[x, y] = agua[x, y] ? Cobertura.Agua : Cobertura.Nada;
-        CubosRestantes = Mathf.Max(0, CubosTotales - puestos);
-        Mojadas = ContarMojadas();
-        bool completo = TotalFertil > 0 && Mojadas >= TotalFertil;
-
-        for (int x = 0; x < ancho; x++)
-            for (int y = 0; y < alto; y++)
-            {
-                if (!ReglasRiego.EsFertil(tipos[x, y])) continue;
-                if (completo && coberturas[x, y] == Cobertura.Nada) coberturas[x, y] = Cobertura.Cultivo;
-                var vista = vistas[x, y];
-                Cobertura nueva = coberturas[x, y], vieja = vista.Mostrada;
-                int n = CubosQueRiegan(x, y);
-                if (instantaneo) { vista.Restaurar(nueva, n); continue; }
-                if (nueva != vieja)
-                {
-                    if (nueva == Cobertura.Agua && vieja == Cobertura.Nada) vista.PonerAgua();
-                    else if (nueva == Cobertura.Nada && vieja == Cobertura.Agua) vista.QuitarAgua();
-                    else if (nueva == Cobertura.Cultivo && vieja == Cobertura.Nada) vista.Plantar(0.6f + ((x * 7 + y * 3) % 5) * 0.06f);
-                    else if (nueva == Cobertura.Nada && vieja == Cobertura.Cultivo) vista.Arrancar();
-                    else { vista.Restaurar(nueva, n); continue; }
-                }
-                vista.SetRiego(n, nueva == Cobertura.Agua && vieja != Cobertura.Agua ? 0.34f : 0.08f);
-            }
+        if (EnCampana) CargarNivel(NivelActual, true);
+        else CargarPuzle(datos);
     }
 
     public void SiguienteNivel()

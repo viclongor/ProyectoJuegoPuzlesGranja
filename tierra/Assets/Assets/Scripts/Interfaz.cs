@@ -32,11 +32,9 @@ public partial class Interfaz : MonoBehaviour
     {
         get
         {
-            return victoria || selector || tutorial || transicion || pantalla != Pantalla.Ninguna ||
-                   (sup != null && sup.Estado == EstadoOnline.Fin);
+            return victoria || selector || tutorial || transicion || pantalla != Pantalla.Ninguna;
         }
     }
-    bool EnSupervivencia { get { return gm != null && gm.Modo == ModoJuego.Supervivencia; } }
 
     // ------------------------------------------------------------------
     // API para el GameManager
@@ -92,7 +90,7 @@ public partial class Interfaz : MonoBehaviour
         u = Mathf.Min(s.width, s.height) / 9.6f;
         if (!Application.isMobilePlatform) u = Mathf.Min(u, 78f);
         u = Mathf.Max(u, 36f);
-        altoSup = EnSupervivencia ? u * 2.45f + AltoExtraFichas() : u * 1.62f;
+        altoSup = u * 1.62f;
         altoInf = u * 1.55f;
     }
 
@@ -237,7 +235,6 @@ public partial class Interfaz : MonoBehaviour
         BarraInferior();
         bloquearBarras = false;
         PistaYMensaje();
-        if (EnSupervivencia) AvisosSupervivencia();
 
         if (victoria) PanelVictoria();
         if (selector) PanelNiveles();
@@ -275,7 +272,7 @@ public partial class Interfaz : MonoBehaviour
     {
         if (e.type != EventType.KeyDown) return;
         if (pantalla == Pantalla.Ajustes && e.keyCode == KeyCode.Escape) { CerrarAjustes(); e.Use(); return; }
-        if (e.keyCode == KeyCode.Escape && (pantalla == Pantalla.Principal || pantalla == Pantalla.Online ||
+        if (e.keyCode == KeyCode.Escape && (pantalla == Pantalla.Principal ||
             (pantalla == Pantalla.Ninguna && !selector && !tutorial && !victoria && !transicion)))
         { AbrirAjustes(); e.Use(); return; }
         // La tecla a la izquierda del 1 funciona también desde el menú y el selector.
@@ -286,8 +283,7 @@ public partial class Interfaz : MonoBehaviour
             e.Use();
             return;
         }
-        if (TecladoCampos(e)) return;
-        // mientras se escribe un nombre o un código, las demás teclas no son atajos
+        // con un panel abierto, las demás teclas no son atajos
         if (pantalla != Pantalla.Ninguna || GUIUtility.keyboardControl != 0) return;
         bool usado = true;
         switch (e.keyCode)
@@ -295,7 +291,7 @@ public partial class Interfaz : MonoBehaviour
             case KeyCode.H: AbrirTutorial(gm.MundoActual); break;
             case KeyCode.Z: if (!Modal) gm.Deshacer(); break;
             case KeyCode.R: gm.Reiniciar(); break;
-            case KeyCode.L: if (!EnSupervivencia) { if (selector) CerrarSelector(); else AbrirSelector(); } break;
+            case KeyCode.L: if (selector) CerrarSelector(); else AbrirSelector(); break;
             case KeyCode.Escape: if (selector) CerrarSelector(); tutorial = false; break;
             case KeyCode.Return: case KeyCode.KeypadEnter: case KeyCode.N:
                 if (victoria) gm.SiguienteNivel(); else usado = false;
@@ -310,7 +306,6 @@ public partial class Interfaz : MonoBehaviour
     // ------------------------------------------------------------------
     void BarraSuperior()
     {
-        if (EnSupervivencia) { BarraSuperiorSupervivencia(); return; }
         float m = u * 0.14f;
         Rect panel = new Rect(sa.x + m, sa.y + m, sa.width - 2f * m, altoSup - m * 1.4f);
         CajaConSombra(panel, Tema.Panel);
@@ -364,7 +359,7 @@ public partial class Interfaz : MonoBehaviour
         Rect panel = new Rect(sa.x + m, sa.yMax - altoInf + m * 0.4f, sa.width - 2f * m, altoInf - m * 1.4f);
         CajaConSombra(panel, Tema.Panel);
 
-        int botones = EnSupervivencia ? 5 : 6;
+        const int botones = 6;
         float h = panel.height - u * 0.28f, gap = u * 0.1f;
         float wb = Mathf.Min(h * 1.4f, (panel.width - u * 0.2f - (botones - 1) * gap) / botones);
         float total = botones * wb + (botones - 1) * gap;
@@ -372,30 +367,22 @@ public partial class Interfaz : MonoBehaviour
         float y = panel.center.y - h / 2f;
 
         if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoDeshacer, Textos.T("common.undo"), MarronTexto,
-                gm.PuedeDeshacer && !gm.Ganado && !gm.Bloqueado))
+                gm.PuedeDeshacer && !gm.Ganado))
             gm.Deshacer();
         x += wb + gap;
-        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoReiniciar, Textos.T(EnSupervivencia ? "common.retryShort" : "common.restart"), MarronTexto,
-                !EnSupervivencia || (!gm.Ganado && !gm.Bloqueado)))
+        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoReiniciar, Textos.T("common.restart"), MarronTexto))
             gm.Reiniciar();
         x += wb + gap;
-        if (!EnSupervivencia)
-        {
-            if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoNiveles, Textos.T("menu.levels"), MarronTexto)) AbrirSelector();
-            x += wb + gap;
-        }
-        bool destacar = !EnSupervivencia && gm.NivelActual == 0 && !gm.HayAguaColocada;
+        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoNiveles, Textos.T("menu.levels"), MarronTexto)) AbrirSelector();
+        x += wb + gap;
+        bool destacar = gm.NivelActual == 0 && !gm.HayAguaColocada;
         Rect rAyuda = new Rect(x, y, wb, h);
         if (destacar) rAyuda = Escalar(rAyuda, 1f + 0.04f * Mathf.Sin(Time.time * 5f));
         if (Boton(rAyuda, destacar ? Amarillo : Crema, SpriteFactory.IcoAyuda, Textos.T("common.tutorial"), MarronTexto)) AbrirTutorial(gm.MundoActual);
         x += wb + gap;
         if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoAjustes, Textos.T("common.settingsShort"), MarronTexto)) AbrirAjustes();
         x += wb + gap;
-        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoCasa, Textos.T(EnSupervivencia ? "common.exit" : "common.menu"), MarronTexto))
-        {
-            if (EnSupervivencia) SalirDeSupervivencia();
-            else AbrirMenu();
-        }
+        if (Boton(new Rect(x, y, wb, h), Crema, SpriteFactory.IcoCasa, Textos.T("common.menu"), MarronTexto)) AbrirMenu();
     }
 
     // ------------------------------------------------------------------
@@ -408,9 +395,7 @@ public partial class Interfaz : MonoBehaviour
             return gm.CubosRestantes > 0 ? (gm.MundoActual == Levels.Extra
                     ? Textos.T("hint.extra")
                     : Textos.T("hint.winter"))
-                : (EnSupervivencia ? Textos.T("hint.iceRetry")
-                    : Textos.T("hint.iceRestart"));
-        if (EnSupervivencia) return null;
+                : Textos.T("hint.iceRestart");
         int faltan = gm.TotalFertil - gm.Mojadas;
         if (gm.NivelActual == 0)
         {

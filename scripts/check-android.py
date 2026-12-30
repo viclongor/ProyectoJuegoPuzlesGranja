@@ -114,9 +114,7 @@ def check(path):
         raise ValueError(f"Identificador Android incorrecto: {data.get('package')}")
     if str(data.get("min_sdk")) != str(MIN_SDK) or str(data.get("target_sdk")) != str(TARGET_SDK):
         raise ValueError(f"SDK Android incorrecto: mínimo={data.get('min_sdk')}, objetivo={data.get('target_sdk')}")
-    if "android.permission.INTERNET" not in data["permissions"]:
-        raise ValueError("Falta el permiso INTERNET para la LAN")
-    print(f"APK OK: {PACKAGE}; Android {MIN_SDK}+; objetivo {TARGET_SDK}; ARM64/IL2CPP; LAN habilitada.")
+    print(f"APK OK: {PACKAGE}; Android {MIN_SDK}+; objetivo {TARGET_SDK}; ARM64/IL2CPP.")
 
 
 def main():

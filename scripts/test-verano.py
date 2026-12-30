@@ -362,12 +362,12 @@ def interfaz_estatica():
     tema = (scripts / "Tema.cs").read_text()
     fondo = (scripts / "Fondo.cs").read_text()
     tutorial = (scripts / "Interfaz.Tutorial.cs").read_text()
-    for clave in ("menu.play", "menu.online", "menu.levels", "menu.settings", "menu.exit"):
+    for clave in ("menu.play", "menu.levels", "menu.settings", "menu.exit"):
         comprobar(f'Textos.T("{clave}")' in menu, f"El menú principal debe mostrar {clave}")
     for etiqueta in ('"Bloquear niveles"', '"Desbloquear niveles"'):
         comprobar(etiqueta not in menu and etiqueta not in interfaz, f"El menú y el selector no deben mostrar {etiqueta}")
     comprobar('CerrarJuego();' in menu or ')) CerrarJuego();' in menu, "El botón de salida debe llamar al cierre real")
-    comprobar('Application.Quit();' in menu and 'PlayerPrefs.Save();' in menu and 'sup.Salir();' in menu, "El cierre guarda y desconecta antes de salir")
+    comprobar('Application.Quit();' in menu and 'PlayerPrefs.Save();' in menu, "El cierre guarda antes de salir")
     comprobar('bool activo = gm.AlternarDesbloqueo();' in menu and interfaz.count('AlternarDesbloqueo();') == 1, "Solo el atajo debe activar la alternancia desde la interfaz")
     comprobar('KeyCode.BackQuote' in interfaz and "e.character == 'º'" in interfaz, "El atajo sigue disponible desde el menú y el selector")
     comprobar('ZonaCandadoMundo(tab, u, ajuste)' in interfaz and 'ZonaCandadoNivel(rc, ajuste)' in interfaz and 'Mathf.Max(unidad * 0.44f, 24f /' in interfaz, "Los candados de mundos y niveles deben ser grandes y legibles, incluso al escalar el panel")
@@ -391,18 +391,16 @@ def ajustes_estaticos(scripts):
     panel = (scripts / "Interfaz.Ajustes.cs").read_text()
     audio = (scripts / "AudioJuego.cs").read_text()
     gm = (scripts / "GameManager.cs").read_text()
-    sup = (scripts / "Supervivencia.cs").read_text()
-    generador = (scripts / "GeneradorPuzles.cs").read_text()
     tutorial = (scripts / "Interfaz.Tutorial.cs").read_text()
     patron = r'^\s*\{\s*"([^"\n]+)",\s*new\[\]\s*\{\s*("(?:\\.|[^"\\])*")\s*,\s*("(?:\\.|[^"\\])*")\s*,\s*("(?:\\.|[^"\\])*")\s*\}\s*\},'
     entradas = re.findall(patron, textos, re.M)
     claves = {entrada[0]: [json.loads(x) for x in entrada[1:]] for entrada in entradas}
-    comprobar(len(claves) == len(entradas) and len(claves) >= 140, "el diccionario no tiene claves duplicadas y contiene todos los textos")
+    comprobar(len(claves) == len(entradas) and len(claves) >= 110, "el diccionario no tiene claves duplicadas y contiene todos los textos")
     comprobar(all(len(v) == 3 and all(x.strip() for x in v) for v in claves.values()), "cada texto tiene español, valenciano e inglés")
     for clave, valores in claves.items():
         comprobar(len(set(tuple(re.findall(r'\{\d+\}', valor)) for valor in valores)) == 1, f"los marcadores de {clave} coinciden en los tres idiomas")
-    for codigo in (menu, interfaz, panel, gm, sup, tutorial):
-        for clave in set(re.findall(r'"((?:menu|common|hint|msg|win|selector|tutorial|online|settings)\.[A-Za-z0-9]+)"', codigo)):
+    for codigo in (menu, interfaz, panel, gm, tutorial):
+        for clave in set(re.findall(r'"((?:menu|common|hint|msg|win|selector|tutorial|settings)\.[A-Za-z0-9]+)"', codigo)):
             comprobar(clave in claves, f"falta traducción de {clave}")
     for nombre in ('nivelesVa', 'nivelesEn'):
         bloque = re.search(r'static readonly string\[\] ' + nombre + r' =\s*\{(.*?)\};', textos, re.S)
@@ -412,9 +410,8 @@ def ajustes_estaticos(scripts):
     comprobar(claves['menu.play'] == ['Jugar', 'Jugar', 'Play'] and claves['menu.settings'] == ['Ajustes', 'Configuració', 'Settings'], "menú traducido")
     comprobar('"Valencià"' in panel and '"Català"' not in panel, "selector de valenciano")
     comprobar('Espanol = 0, Valenciano = 1, Ingles = 2' in textos and 'Idioma.Valenciano' in ajustes, "el idioma guardado anteriormente conserva su posición")
-    comprobar('poal' in claves['hint.first'][1] and 'este poal' in claves['msg.frozen'][1] and 'eixa terra' in claves['tutorial.autumn.3'][1] and 'haja' in claves['online.portBusy'][1], "vocabulario valenciano en pistas, tutorial y LAN")
+    comprobar('poal' in claves['hint.first'][1] and 'este poal' in claves['msg.frozen'][1] and 'eixa terra' in claves['tutorial.autumn.3'][1], "vocabulario valenciano en pistas y tutorial")
     comprobar(all(not re.search(r'\bcubs?\b', v[1]) for v in claves.values()), "los recipientes se llaman poals en valenciano")
-    comprobar(claves['online.allSolved'] == ['¡Todos lo han resuelto a tiempo!', 'Tots ho han resolt a temps!', 'Everyone solved it in time!'], "resultados online traducidos")
     comprobar('NombreJuego = "L\'horta"' in textos and 'DibujarNombreLogo' in menu and 'Textos.NombreJuego' in menu, "marca exacta en el menú y los textos")
     comprobar("LogoHorta" not in menu and "DibujarEmblema" not in menu and 'sTexto.CalcSize' in menu and 'sTexto.wordWrap = false' in menu, "el menú no muestra el emblema y el nombre se ajusta sin partirse")
     comprobar(not (scripts.parents[1] / "Resources" / "LogoHorta.png").exists(), "el emblema del menú se ha retirado")
@@ -429,25 +426,17 @@ def ajustes_estaticos(scripts):
         comprobar(clave in panel and clave in claves, f"control visible {clave}")
     comprobar('GUI.HorizontalSlider' in panel and 'for (int i = 0; i < 3; i++)' in panel and 'Ajustes.CambiarIdioma' in panel, "sliders de volumen y tres idiomas")
     comprobar('Pantalla.Ajustes' in interfaz and 'AbrirAjustes();' in interfaz and 'CerrarAjustes();' in interfaz and 'AbrirAjustes();' in menu, "ajustes accesibles desde el menú y el juego")
-    pistas = ('Menu', 'Primavera', 'Verano', 'Otono', 'Invierno', 'Extra', 'Online')
-    comprobar(all(pista in audio for pista in pistas) and len(set(re.findall(r'bpm = ([0-9.]+)f', audio))) == 7, "siete pistas con ritmos distintos")
+    pistas = ('Menu', 'Primavera', 'Verano', 'Otono', 'Invierno', 'Extra')
+    comprobar(all(pista in audio for pista in pistas) and len(set(re.findall(r'bpm = ([0-9.]+)f', audio))) == 6, "seis pistas con ritmos distintos")
     comprobar(all('case Levels.' + mundo in audio for mundo in ('Verano', 'Otono', 'Invierno', 'Extra')) and 'PistaMusica.Primavera' in audio, "cada mundo tiene su pista")
-    comprobar('AudioJuego.Musica(PistaMusica.Menu)' in menu and 'AudioJuego.Musica(PistaMusica.Online)' in gm and 'AudioJuego.Musica(PistaMusica.Online)' in menu, "música del menú y online")
-    for efecto in ('Boton', 'Cubo', 'Recoger', 'Error', 'Victoria', 'Reiniciar', 'Deshacer', 'Cuenta', 'InicioRonda', 'FinRonda'):
-        comprobar('case Sonido.' + efecto in audio and 'Sonido.' + efecto in interfaz + gm + sup, f"efecto conectado: {efecto}")
+    comprobar('AudioJuego.Musica(PistaMusica.Menu)' in menu, "música del menú")
+    for efecto in ('Boton', 'Cubo', 'Recoger', 'Error', 'Victoria', 'Reiniciar', 'Deshacer'):
+        comprobar('case Sonido.' + efecto in audio and 'Sonido.' + efecto in interfaz + gm, f"efecto conectado: {efecto}")
     comprobar('AudioClip.Create' in audio and 'PlayOneShot' in audio and 'fuenteA' in audio and 'fuenteB' in audio and 'Ajustes.VolumenGeneral' in audio, "audio sintetizado, efectos y mezcla de volúmenes")
-    comprobar('FijarError("online.badCode")' in sup and 'FallarConexion("online.full")' in sup, "los errores LAN se traducen al cambiar idioma")
-    comprobar('"RESUL|"' in sup and '"GANA|"' in sup and '"RONDA|"' in sup and '"HOLA|"' in sup and '"HECHO|"' in sup and '"JUG|"' in sup, "las claves del protocolo LAN no se traducen")
-    comprobar('MaxJugadores = 20' in sup and '"TAB|"' in sup and '"TABS|"' in sup and 'MostrarTableroAjeno' in gm, "salas de 20 y sincronización del espectador")
-    comprobar('TotalRondas = GeneradorPuzles.RondasOnline' in sup and 'RondasOnline = 10' in generador and 'GenerarOnline(ronda' in sup and 'jug.puntos += PuntosPorTiempo(segundos, TiempoTotal)' in sup and 'Ronda >= TotalRondas || vivos == 0' in sup, "diez rondas, puntuación por tiempo y final")
-    comprobar('vidas' not in sup.replace('no hay vidas', '').replace('Sin vidas', '') and 'VidasIniciales' not in menu and 'IcoCorazonVacio' not in menu, "el online no tiene vidas")
-    comprobar('WithRelayNetwork()' in sup and 'JoinSessionByCodeAsync' in sup and 'CreateSessionAsync' in sup and 'SignInAnonymouslyAsync' in sup, "salas online con Unity Relay y Lobby")
-    manifiesto = (scripts.parents[2] / 'Packages' / 'manifest.json').read_text()
-    comprobar('"com.unity.services.multiplayer"' in manifiesto, "paquete Multiplayer Services declarado")
-    comprobar(all(t in generador for t in ('case 0: return 30f;', 'case 1: return 60f;', 'case 2: return 90f;', 'default: return 120f;')) and 'mundo = Levels.Extra' in generador, "tramos online de 30, 60, 90 y 120 segundos con un último puzle Extra")
     comprobar('DibujarCultivosMenu' in menu and 'SpriteFactory.IcoCubo' in menu and 'SpriteFactory.Girasol.texture' in menu, "cubo y flores en el menú")
-    comprobar('foreach (string parte in partes)' in sup and 'sb.Length > 512' in sup, "los tableros se envían individualmente y tienen tamaño limitado")
-    comprobar('Mathf.CeilToInt(n / 4f)' in menu and 'PuedeEspectar' in menu, "marcador compacto y selección de jugador")
+    manifiesto = (scripts.parents[2] / 'Packages' / 'manifest.json').read_text()
+    comprobar(not any(p in manifiesto for p in ('com.unity.netcode', 'com.unity.transport', 'com.unity.services.multiplayer')) and 'PUZLE_ONLINE' not in proyecto, "el proyecto no incluye paquetes de red")
+    comprobar(not any((scripts / (a + '.cs')).exists() for a in ('Supervivencia', 'RedLan', 'PruebaLan')) and not any(k.startswith('online.') for k in claves), "no quedan restos del multijugador")
     for archivo in ('Textos', 'Ajustes', 'AudioJuego', 'Interfaz.Ajustes'):
         comprobar((scripts / (archivo + '.cs.meta')).is_file(), f"falta .meta de {archivo}")
 
@@ -490,7 +479,7 @@ def ejecutable(build, timeout, logs):
                     proceso.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     pass
-                print("MUNDOS UNITY OK: 90 niveles resueltos; guardados, menú, alternancia de desbloqueo, estética de Extra, hielo, reinicio, supervivencia, ajustes y audio.", flush=True)
+                print("MUNDOS UNITY OK: 90 niveles resueltos; guardados, menú, alternancia de desbloqueo, estética de Extra, hielo, reinicio, ajustes y audio.", flush=True)
                 return
             if proceso.poll() is not None:
                 raise RuntimeError(f"El ejecutable terminó sin resultado (código {proceso.returncode})")

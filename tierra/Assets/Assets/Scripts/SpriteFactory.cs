@@ -18,7 +18,7 @@ public static class SpriteFactory
     // Interfaz
     public static Texture2D TexRedondo, TexRedondoPulsado, TexPildora;
     public static Texture2D IcoCubo, IcoCultivo, IcoDeshacer, IcoReiniciar, IcoNiveles, IcoCandado, IcoCheck, IcoChispa, IcoFlecha;
-    public static Texture2D IcoTierraMojada, IcoAyuda, IcoMano, TexAnillo, IcoCorazon, IcoCorazonVacio, IcoCasa;
+    public static Texture2D IcoTierraMojada, IcoAyuda, IcoMano, TexAnillo, IcoCasa;
     public static Texture2D[] CuboGirado;   // 0º, 55º y 115º
     // Mundo de otoño
     public static Sprite Muro, CespedOtono, HierbaSeca, Calabaza;
@@ -91,8 +91,6 @@ public static class SpriteFactory
         IcoAyuda = CrearIcoAyuda();
         IcoMano = CrearIcoMano();
         TexAnillo = CrearAnillo();
-        IcoCorazon = CrearCorazon(C(0.92f, 0.22f, 0.25f), true);
-        IcoCorazonVacio = CrearCorazon(C(0.35f, 0.3f, 0.3f, 0.7f), false);
         IcoCasa = CrearIcoCasa();
         CuboGirado = new[] { CrearCuboGirado(0f), CrearCuboGirado(55f), CrearCuboGirado(115f) };
 
@@ -230,9 +228,6 @@ public static class SpriteFactory
         }
         if (rx > 5f)
         {
-            // grieta pequeña abajo a la derecha
-            L.Forma((x, y) => Lienzo.Segmento(x, y, cx + rx * 0.25f, cy - ry * 0.15f, cx + rx * 0.5f, cy - ry * 0.55f, 0.4f),
-                C(0.25f, 0.25f, 0.28f, 0.6f));
             if (invierno) return;
             if (extra)
             {
@@ -1039,25 +1034,6 @@ public static class SpriteFactory
         L.Forma((x, y) => Lienzo.Caja(x, y, 16, 13.5f, 3.4f, 2.5f, 0.7f), C(1f, 0.83f, 0.5f));
         L.Forma((x, y) => Lienzo.Circulo(x, y, 16, 13.8f, 0.6f), C(0.37f, 0.24f, 0.52f));
         return L.CrearSprite(Centro, 32);
-    }
-
-    // =====================================================================
-    // Supervivencia
-    // =====================================================================
-    static float FormaCorazon(float x, float y)
-    {
-        var punta = new[] { new Vector2(10.5f, 36f), new Vector2(53.5f, 36f), new Vector2(32f, 9f) };
-        return Mathf.Min(Mathf.Min(Lienzo.Circulo(x, y, 21.5f, 40f, 11.5f), Lienzo.Circulo(x, y, 42.5f, 40f, 11.5f)),
-                         Lienzo.Poligono(x, y, punta));
-    }
-
-    static Texture2D CrearCorazon(Color c, bool brillo)
-    {
-        var L = new Lienzo(64, 64, 1);
-        L.Forma((x, y) => FormaCorazon(x, y) - 2.5f, C(0.25f, 0.05f, 0.07f, c.a));
-        L.Forma(FormaCorazon, c);
-        if (brillo) L.Forma((x, y) => Lienzo.Elipse(x, y, 20f, 43f, 4.5f, 3f, 30f), C(1f, 1f, 1f, 0.6f));
-        return L.Textura();
     }
 
     static Texture2D CrearIcoCasa()

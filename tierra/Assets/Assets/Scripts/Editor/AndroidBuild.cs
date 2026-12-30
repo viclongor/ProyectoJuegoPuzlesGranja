@@ -14,10 +14,6 @@ namespace PuzleCultivos.Build
         {
             try
             {
-                string simbolos = PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Android);
-                if (!simbolos.Split(';').Any(s => s.Trim() == "PUZLE_ONLINE"))
-                    throw new InvalidOperationException("PUZLE_ONLINE no está activo para Android; no se publicará un APK sin modo LAN.");
-
                 string[] scenes = EditorBuildSettings.scenes
                     .Where(scene => scene.enabled)
                     .Select(scene => scene.path)
